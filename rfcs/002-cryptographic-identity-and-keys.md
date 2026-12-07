@@ -1,10 +1,10 @@
-# RFC 0002: Cryptographic identity and key hierarchy
+# RFC 002: Cryptographic identity and key hierarchy
 
 | Field    | Value      |
 |----------|------------|
 | Status   | Stub       |
 | Created  | 2026-12-07 |
-| Requires | 0001       |
+| Requires | 001       |
 
 ## Scope
 

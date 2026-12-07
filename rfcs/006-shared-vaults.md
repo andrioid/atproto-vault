@@ -1,10 +1,10 @@
-# RFC 0006: Shared vaults, permissions and key rotation
+# RFC 006: Shared vaults, permissions and key rotation
 
 | Field    | Value      |
 |----------|------------|
 | Status   | Stub       |
 | Created  | 2026-12-07 |
-| Requires | 0001       |
+| Requires | 001       |
 
 ## Scope
 

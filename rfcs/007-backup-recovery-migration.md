@@ -1,10 +1,10 @@
-# RFC 0007: Backup, recovery and migration
+# RFC 007: Backup, recovery and migration
 
 | Field    | Value      |
 |----------|------------|
 | Status   | Stub       |
 | Created  | 2026-12-07 |
-| Requires | 0001       |
+| Requires | 001       |
 
 ## Scope
 

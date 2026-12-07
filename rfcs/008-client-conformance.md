@@ -1,10 +1,10 @@
-# RFC 0008: Client conformance and security requirements
+# RFC 008: Client conformance and security requirements
 
 | Field    | Value      |
 |----------|------------|
 | Status   | Stub       |
 | Created  | 2026-12-07 |
-| Requires | 0001       |
+| Requires | 001       |
 
 ## Scope
 

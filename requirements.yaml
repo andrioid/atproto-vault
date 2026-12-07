@@ -23,31 +23,31 @@ roles:
 
 functional:
   # protocol areas: one per RFC; every conforming client must satisfy them.
-  vaults: # RFC 0004
+  vaults: # RFC 004
     As a user, I can:
       VLT-01: create a personal vault stored alongside my own ATProto data; so that I own my encrypted secrets without a separate password-manager subscription.
       VLT-02: hold several vaults with different owners at once; so that different access boundaries stay separate.
       VLT-03: create a vault owned by a group rather than by me; so that team secrets belong to the group, not the member who created them.
-  secrets: # RFC 0004
+  secrets: # RFC 004
     As a user, I can:
       ITM-01: save, edit and delete logins, notes, one-time-code seeds and other secret fields; so that all my credentials live in one place.
       ITM-02: view and restore earlier retained versions of a secret; so that mistaken edits can be undone.
       ITM-03: export my vaults in a usable form; so that I am never locked into this client.
       ITM-04: delete a secret together with its retained history; so that a mistaken entry does not linger.
       ITM-07: add free-text notes to any secret; so that the context I need stays with the credential.
-  unlock: # RFC 0003
+  unlock: # RFC 003
     As a user, I can:
       UNL-01: unlock with my master password plus an independently generated secret key; so that neither a stolen password nor stolen server data alone opens my vaults.
       UNL-02: unlock with my master password plus a hardware security key in place of the secret key; so that the second secret never exists as copyable software.
       UNL-03: switch between unlock modes after proving the new mechanism; so that no weaker fallback remains active.
       UNL-04: enroll more than one hardware security key; so that losing one key does not lose my vaults.
-  sync: # RFC 0005
+  sync: # RFC 005
     As a user, I can:
       SYN-01: read and edit my vaults while offline; so that I keep access during outages.
       SYN-02: have changes made on any of my devices reach the others; so that every device eventually converges.
       SYN-03: see conflicting edits to the same secret and resolve them explicitly; so that no edit is silently lost.
       SYN-04: be warned when synced data was tampered with, forked or rolled back, wherever trusted state allows detection; so that an untrusted server cannot silently alter my vault.
-  sharing: # RFC 0006
+  sharing: # RFC 006
     As a reader, I can:
       SHR-01: use the secrets in a shared vault; so that I can do my work without holding personal copies.
     As an editor, I can:
@@ -58,13 +58,13 @@ functional:
     As a user, I can:
       SHR-05: verify another member's identity out of band before trusting their keys; so that a compromised account or server cannot substitute keys.
       SHR-06: be alerted when a member's identity keys change; so that key substitution cannot happen silently.
-  recovery: # RFC 0007
+  recovery: # RFC 007
     As a user, I can:
       REC-01: keep an offline backup of my secret key that still requires my master password; so that losing my devices need not lose my vaults.
       REC-02: enroll a new device from one of my trusted devices; so that I can add devices without weakening unlock.
       REC-03: create and restore encrypted vault backups independent of my PDS; so that a PDS outage or deletion does not lose my data.
       REC-04: move my vaults with my ATProto account to another PDS; so that my vaults are not tied to a hosting provider.
-  conformance: # RFC 0008
+  conformance: # RFC 008
     As an implementer, I can:
       CNF-01: build an interoperable client from the published specifications alone; so that the protocol does not depend on the reference client or a proprietary backend.
       CNF-02: check my client against published test vectors and conformance tests; so that independent clients interoperate.
@@ -123,11 +123,11 @@ deferred:
 
 docs:
   rfcs/README.md: RFC process, statuses and index — read before writing or changing a specification.
-  rfcs/0001-architecture.md: architecture, goals and threat model — read before adding requirements to any area.
-  rfcs/0002-cryptographic-identity-and-keys.md: key hierarchy and crypto suite — read before any requirement touching keys or encryption.
-  rfcs/0003-unlock-modes.md: unlock modes and hardware keys — read before changing the unlock area.
-  rfcs/0004-lexicons.md: vault and secret records — read before changing the vaults or secrets areas.
-  rfcs/0005-revisions-and-sync.md: revisions, sync and conflicts — read before changing the sync area.
-  rfcs/0006-shared-vaults.md: shared vaults, roles and rotation — read before changing the sharing area.
-  rfcs/0007-backup-recovery-migration.md: backup, recovery and migration — read before changing the recovery area.
-  rfcs/0008-client-conformance.md: client conformance — read before changing the conformance area or client areas.
+  rfcs/001-architecture.md: architecture, goals and threat model — read before adding requirements to any area.
+  rfcs/002-cryptographic-identity-and-keys.md: key hierarchy and crypto suite — read before any requirement touching keys or encryption.
+  rfcs/003-unlock-modes.md: unlock modes and hardware keys — read before changing the unlock area.
+  rfcs/004-lexicons.md: vault and secret records — read before changing the vaults or secrets areas.
+  rfcs/005-revisions-and-sync.md: revisions, sync and conflicts — read before changing the sync area.
+  rfcs/006-shared-vaults.md: shared vaults, roles and rotation — read before changing the sharing area.
+  rfcs/007-backup-recovery-migration.md: backup, recovery and migration — read before changing the recovery area.
+  rfcs/008-client-conformance.md: client conformance — read before changing the conformance area or client areas.

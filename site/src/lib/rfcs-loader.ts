@@ -17,7 +17,7 @@ function rewriteLinks(markdown: string): string {
     let url: string | undefined;
     if (path === "../requirements.yaml") url = sitePath("requirements/");
     else if (path === "README.md") url = sitePath("/");
-    else if (/^\d{4}-[\w-]+\.md$/u.test(path))
+    else if (/^\d{3}-[\w-]+\.md$/u.test(path))
       url = sitePath(`rfcs/${path.replace(/\.md$/u, "")}/`);
     else url = EXTERNAL_LINKS[path];
     return url === undefined ? whole : `](${url}${anchor})`;

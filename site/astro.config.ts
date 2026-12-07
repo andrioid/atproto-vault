@@ -8,9 +8,9 @@ import { remarkRequirementLinks } from "./src/lib/remark-requirement-links.ts";
 
 const rfcsDir = new URL("../rfcs/", import.meta.url);
 
-/** One sidebar link per RFC, labelled from its first heading ("RFC 0001: …" -> "0001: …"). */
+/** One sidebar link per RFC, labelled from its first heading ("RFC 001: …" -> "001: …"). */
 const rfcSidebarItems = readdirSync(rfcsDir)
-  .filter((file) => /^\d{4}-.+\.md$/u.test(file))
+  .filter((file) => /^\d{3}-.+\.md$/u.test(file))
   .toSorted()
   .map((file) => {
     const heading = /^#\s+(.+)$/mu.exec(readFileSync(new URL(file, rfcsDir), "utf8"))?.[1] ?? file;

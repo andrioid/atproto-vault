@@ -1,4 +1,4 @@
-# RFC 0001: Architecture, goals and threat model
+# RFC 001: Architecture, goals and threat model
 
 | Field    | Value                                   |
 |----------|-----------------------------------------|
@@ -13,7 +13,7 @@ This RFC describes the architecture of `atproto-vault` (placeholder name): an
 interoperable protocol for storing end-to-end encrypted secrets in ATProto
 Spaces, and a reference password-manager client built on that protocol. It
 sets out the goals, the system model, the trust boundaries and the threat
-model. RFCs 0002–0008 build on these. This RFC does not select cryptographic
+model. RFCs 002–008 build on these. This RFC does not select cryptographic
 primitives or wire formats.
 
 ## Conventions
@@ -60,7 +60,7 @@ Non-goals:
   member.
 - **Unlock material**: what a user presents to unlock: a master password plus
   either a software secret key or a hardware-derived secret.
-- **Conforming client**: a client that satisfies RFC 0008.
+- **Conforming client**: a client that satisfies RFC 008.
 
 ## 3. System model
 
@@ -110,7 +110,7 @@ flowchart TB
 6. Clients MUST keep an encrypted local replica and MUST support offline reads
    and edits with eventual synchronization. Concurrent edits to the same secret
    MUST be preserved and resolved explicitly; silent last-write-wins MUST NOT be
-   used (RFC 0005). (SYN-01, SYN-02, SYN-03)
+   used (RFC 005). (SYN-01, SYN-02, SYN-03)
 7. Search and filtering MUST happen on the client. A persistent local index MUST
    be protected at least as strongly as the data it indexes. (BEX-04, CLI-04)
 8. Ordinary operation MUST NOT require any service beyond the owner's PDS.
@@ -120,11 +120,11 @@ flowchart TB
    releases. (CNF-03)
 10. Cryptography MUST use established, reviewed protocols and maintained,
     audited libraries. Post-quantum confidentiality is a launch requirement
-    (RFC 0002). (SEC-04, SEC-06)
+    (RFC 002). (SEC-04, SEC-06)
 
 ### 3.3 Key hierarchy (overview)
 
-RFC 0002 specifies the key hierarchy. At this level it separates:
+RFC 002 specifies the key hierarchy. At this level it separates:
 
 - account unlock material (password + secret key, or password + hardware secret)
 - account key-store keys, derived from or protected by the unlock material
@@ -150,11 +150,11 @@ flowchart TB
 ```
 
 The arrows show which key protects or unlocks which. Exact derivations and
-constructions are left to RFC 0002. Vault keys are never derived from ATProto
+constructions are left to RFC 002. Vault keys are never derived from ATProto
 keys.
 
-Unlock modes and switching between them are covered in RFC 0003. Recovery and
-backup are covered in RFC 0007.
+Unlock modes and switching between them are covered in RFC 003. Recovery and
+backup are covered in RFC 007.
 
 ## 4. Trust model
 
@@ -209,7 +209,7 @@ otherwise:
 
 The PDS can still observe record counts, sizes, timing, access patterns,
 structural metadata (e.g. how many revisions and key envelopes exist) and the
-DIDs involved. RFC 0004 MUST document the exact leakage (PRV-01). Padding is
+DIDs involved. RFC 004 MUST document the exact leakage (PRV-01). Padding is
 deferred (PRV-02).
 
 ## 6. Reference implementation
@@ -255,9 +255,9 @@ possibly to other members. Owner DIDs are public identifiers.
    from editors, given that a shared symmetric key cannot?
 4. **Cryptographic construction.** Which reviewed hybrid encryption format,
    KDF and key-wrapping construction to use, and which audited libraries
-   (scope, browser compatibility)? See RFC 0002.
+   (scope, browser compatibility)? See RFC 002.
 5. **Hardware unlock portability.** WebAuthn PRF relying-party binding, support
-   across browsers and extensions, and enrolment of backup keys. See RFC 0003.
+   across browsers and extensions, and enrolment of backup keys. See RFC 003.
 6. **Lexicon namespace.** Decided: `org.scrolls.vault.*`, from the domain
    `vault.scrolls.org`, which the project controls.
 7. **Project name and branding.** `atproto-vault` is a placeholder.

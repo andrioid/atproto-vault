@@ -1,10 +1,10 @@
-# RFC 0003: Unlock modes and hardware security keys
+# RFC 003: Unlock modes and hardware security keys
 
 | Field    | Value      |
 |----------|------------|
 | Status   | Stub       |
 | Created  | 2026-12-07 |
-| Requires | 0001       |
+| Requires | 001       |
 
 ## Scope
 

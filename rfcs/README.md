@@ -27,18 +27,21 @@ Wire formats and crypto suites are versioned independently of client releases.
 Normative behaviour SHOULD come with published test vectors and conformance
 tests. Where they live in the repo is still open.
 
+RFCs are numbered with three digits (`001`, `002`, …), in the order they are
+proposed.
+
 ## Index
 
 | RFC | Title | Status |
 |---|---|---|
-| [0001](0001-architecture.md) | Architecture, goals and threat model | Draft |
-| [0002](0002-cryptographic-identity-and-keys.md) | Cryptographic identity and key hierarchy | Stub |
-| [0003](0003-unlock-modes.md) | Unlock modes and hardware security keys | Stub |
-| [0004](0004-lexicons.md) | Vault and secret Lexicons | Stub |
-| [0005](0005-revisions-and-sync.md) | Revisions, synchronization and conflict resolution | Stub |
-| [0006](0006-shared-vaults.md) | Shared vaults, permissions and key rotation | Stub |
-| [0007](0007-backup-recovery-migration.md) | Backup, recovery and migration | Stub |
-| [0008](0008-client-conformance.md) | Client conformance and security requirements | Stub |
+| [001](001-architecture.md) | Architecture, goals and threat model | Draft |
+| [002](002-cryptographic-identity-and-keys.md) | Cryptographic identity and key hierarchy | Stub |
+| [003](003-unlock-modes.md) | Unlock modes and hardware security keys | Stub |
+| [004](004-lexicons.md) | Vault and secret Lexicons | Stub |
+| [005](005-revisions-and-sync.md) | Revisions, synchronization and conflict resolution | Stub |
+| [006](006-shared-vaults.md) | Shared vaults, permissions and key rotation | Stub |
+| [007](007-backup-recovery-migration.md) | Backup, recovery and migration | Stub |
+| [008](008-client-conformance.md) | Client conformance and security requirements | Stub |
 
 ## License
 

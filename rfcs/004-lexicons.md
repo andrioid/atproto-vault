@@ -1,10 +1,10 @@
-# RFC 0004: Vault and secret Lexicons
+# RFC 004: Vault and secret Lexicons
 
 | Field    | Value      |
 |----------|------------|
 | Status   | Stub       |
 | Created  | 2026-12-07 |
-| Requires | 0001       |
+| Requires | 001       |
 
 ## Scope
 

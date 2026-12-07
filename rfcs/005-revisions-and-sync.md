@@ -1,10 +1,10 @@
-# RFC 0005: Revisions, synchronization and conflict resolution
+# RFC 005: Revisions, synchronization and conflict resolution
 
 | Field    | Value      |
 |----------|------------|
 | Status   | Stub       |
 | Created  | 2026-12-07 |
-| Requires | 0001       |
+| Requires | 001       |
 
 ## Scope
 
