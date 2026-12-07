@@ -17,7 +17,11 @@ Revision-based storage, mutable heads, branching on concurrent edits, explicit m
 
 ## Open questions
 
-- Spaces CAS and atomicity guarantees.
+- Spaces CAS and atomicity guarantees. As of reference PDS 0.6.0, space
+  writes have no compare-and-swap: `putRecord` overwrites silently and ignores
+  `swapRecord`. Sync can't rely on server-side CAS. One option is immutable
+  revision records under content-derived keys, with clients detecting head
+  conflicts themselves.
 - What exactly the fixed retention rule is: a revision count, a time window, or both.
 - How pruning interacts with parent references, signatures and rollback detection.
 - What trusted state a client persists to detect rollback.

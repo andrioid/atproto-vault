@@ -6,6 +6,7 @@
     ".claude/**",
     "*.md",
     "requirements.schema.json",
-    "package-lock.json"
+    "package-lock.json",
+    "spikes/**"
   ]
 }

@@ -271,10 +271,21 @@ possibly to other members. Owner DIDs are public identifiers.
 
 ## 10. Open questions
 
-1. **Spaces semantics.** Private record/blob access, addressing, write and
-   compare-and-swap semantics, atomicity, quotas, retention and migration
-   behaviour all need checking against the current Spaces spec and
-   implementations (beta).
+1. **Spaces semantics.** Partly answered by a local test against the reference
+   PDS (0.6.0, 2026-12):
+   - Spaces ship in the reference PDS from 0.6.0 as `com.atproto.space.*`,
+     with space refs of the form `at:space/{did}/{spaceType}/{skey}`.
+   - Records are private. Unauthenticated reads get 401, other accounts can't
+     see them, and the public repo API doesn't return them.
+   - Space writes have no compare-and-swap; `putRecord` overwrites silently
+     (see RFC 005).
+   - Records are capped at 1 MiB.
+   - Only OAuth or full password sessions can use Spaces; app passwords can't.
+     OAuth scopes can be limited to one space type and its collections.
+
+   Still open: blobs, atomicity, quotas, retention, member-space access for
+   shared vaults, and whether space import and export cover migration
+   (REC-04).
 2. **Group ownership.** Do Atmospheric Groups provide group-owned repositories
    and delegated, scoped writes that are sufficient for team vaults?
 3. **Write authorization.** Which server capabilities can distinguish readers

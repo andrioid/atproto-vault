@@ -14,17 +14,59 @@ Normative client requirements, the conformance test-suite, test vectors, extensi
 
 Browser extension:
 
-- Decrypted keys are held only in a long-lived, privileged extension context:
-  an offscreen document on Chromium and the background event page on Firefox.
-  They never reach content scripts or page contexts. The Chromium service
-  worker does not hold keys, because the browser can stop it at any time.
-  (SEC-07, BEX-03, PLT-01)
+- On Chromium, decrypted keys are held only in an offscreen document. They
+  never reach content scripts or page contexts. The service worker does not
+  hold keys, because the browser can stop it at any time. (SEC-07, BEX-03)
+  The Firefox design is open (see below).
+- Only the service worker may message the key holder. The key holder accepts
+  a message only if `sender.id` is the extension's own ID, `sender.url` is the
+  service worker, and `sender.tab` is absent. `runtime.sendMessage` reaches
+  every extension context, content scripts can reach the key holder directly,
+  and every listener must check the sender. (SEC-07)
+- A page's origin is taken from `sender.origin`, never from the message body.
+  Extension pages and content scripts are told apart by `sender.origin`, not
+  by `sender.tab`. (BEX-01)
+- The extension's content security policy allows `'wasm-unsafe-eval'`, which
+  WASM key derivation such as Argon2id needs. The offscreen document is created
+  with the `WORKERS` reason, on the basis that key derivation runs in a Worker.
 - A credential is offered for a page based on how its saved origin matches the
   page. Exact-origin matches are offered first. Matches on the same registrable
   domain (a subdomain, or the parent domain) are offered too, ranked below
   exact matches. (BEX-01)
 - A credential is filled only when the user acts, by choosing a suggestion or
-  using a shortcut. Nothing is filled when a page loads. (BEX-01, SEC-07)
+  using a shortcut. Nothing is filled when a page loads. Synthetic events
+  (`isTrusted` false) never trigger a fill. (BEX-01, SEC-07)
+
+ATProto session (browser extension):
+
+- The extension is a public OAuth client. Its client metadata is hosted under
+  `vault.scrolls.org`, and its redirect URIs are the browser's extension
+  redirect URLs (`https://<id>.chromiumapp.org/` on Chromium,
+  `https://<id>.extensions.allizom.org/` on Firefox). There is no
+  confidential-client backend (ARC-01).
+- The client requests only `space:` scopes limited to the vault's space type
+  and collections, never public repository writes.
+- The service worker only starts the authorization flow
+  (`identity.launchWebAuthFlow`, which the offscreen document cannot call).
+  The OAuth session, its DPoP key and its tokens live in the key holder.
+- The OAuth session is separate from the vault keys and is not protected by
+  them. It works while the vault is locked, and it never unlocks anything
+  (SEC-02). When it expires, the vault stays usable offline (SYN-01), and sync
+  resumes once the user has signed in again.
+- The reference implementation uses atcute (`@atcute/*`) as its ATProto
+  client library.
+
+Accepted risks (prototype):
+
+- **Extractable DPoP key.** atcute generates the DPoP private key as
+  extractable and stores it as a JWK, which includes the private part. Anyone
+  who can read the extension's storage can use the ATProto session from
+  elsewhere until it expires. They could withhold, delete or replay ciphertext,
+  but could not read or forge vault content (SEC-01, SEC-02, SEC-03). This is
+  accepted while prototyping. Making the key non-extractable is not enough on
+  its own: browsers persist non-extractable keys in the profile on disk too.
+  Revisit this before any recommendation for real use (SEC-09), and consider
+  raising CryptoKey-backed DPoP keys with atcute.
 
 ## Open questions
 
@@ -32,6 +74,20 @@ Browser extension:
   updates), and whether domains that host user content are excluded.
 - Whether a credential saved on `https` is ever offered on `http`, or on a
   different port.
+- **Firefox key lifetime.** Firefox Manifest V3 background scripts are not
+  persistent and unload after a short idle period, which would drop keys held
+  there. Which design keeps the vault unlocked on Firefox without weakening
+  SEC-07? Candidates: memory-only `storage.session`, keeping the background
+  alive, or unlocking again. This needs testing in Firefox. (PLT-01)
+- Whether the master password should pass through the service worker on its
+  way to the key holder. It does so briefly today.
+- **Detecting screen lock.** Whether `chrome.idle` reports `locked` on every
+  desktop platform (not confirmed on Linux), and what auto-lock falls back to
+  where it doesn't (BEX-03).
+- Whether Chrome Web Store review accepts the `WORKERS` offscreen reason for a
+  long-lived key holder. No published policy covers this.
+- How long a public client's ATProto OAuth session lasts. Reported to be at
+  most two weeks; this is not yet checked against the spec.
 
 - Conformance levels: core-only clients versus full clients.
 - Format and publication of test vectors.
