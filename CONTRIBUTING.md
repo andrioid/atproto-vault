@@ -62,8 +62,7 @@ mise run site:docker # build the site image (Caddy, HTTP on 8080)
 mise tasks          # list all tasks
 ```
 
-CI runs `mise run check` on Tangled's spindle for pushes and pull requests to
-`main` (`.tangled/workflows/check.yml`).
+There is no CI. Run `mise run check` locally before pushing.
 
 ## Licensing
 
