@@ -41,3 +41,7 @@ run = "astro dev"
 description = "Build the static RFC site into site/dist"
 dir = "site"
 run = "astro build"
+
+[tasks."site:docker"]
+description = "Build the site's Docker image (Caddy, HTTP on 8080)"
+run = "docker build -f site/Dockerfile -t atproto-vault-site ."

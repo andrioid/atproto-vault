@@ -58,6 +58,7 @@ mise install        # toolchain
 mise run install    # npm workspace dependencies
 mise run check      # lint, format check, tests, requirements check, site build
 mise run site:dev   # browse the RFCs and requirements at localhost:4321
+mise run site:docker # build the site image (Caddy, HTTP on 8080)
 mise tasks          # list all tasks
 ```
 
