@@ -219,12 +219,12 @@ The reference implementation is a monorepo (npm workspaces, Mise tasks):
 
 Packages are split along the adapter boundary of §3.1 (ARC-02):
 
-- `packages/core`: the headless core. Pure protocol logic with no DOM,
+- `packages/core` (`@atproto-vault/core`): the headless core. Pure protocol logic with no DOM,
   browser-extension or Node dependencies.
-- `packages/lexicons`: the Lexicon schemas (RFC 004) and types generated from
+- `packages/lexicons` (`@atproto-vault/lexicons`): the Lexicon schemas (RFC 004) and types generated from
   them.
-- One adapter package per platform (for example, a web adapter for IndexedDB,
-  Web Crypto and WebAuthn, and a Node adapter). Each implements the core's
+- One adapter package per platform: `@atproto-vault/adapter-web` (IndexedDB,
+  Web Crypto, WebAuthn) and `@atproto-vault/adapter-node`. Each implements the core's
   storage, network, crypto and authenticator interfaces.
 - Apps depend on the core and on the adapters for their platform, and wire them
   together. Apps contain no protocol logic.
@@ -233,15 +233,16 @@ Packages are split along the adapter boundary of §3.1 (ARC-02):
 flowchart LR
   ext["apps/browser-extension"] --> core["packages/core"]
   cli["apps/cli"] --> core
-  ext --> web["web adapter"]
-  cli --> node["Node adapter"]
+  ext --> web["packages/adapter-web"]
+  cli --> node["packages/adapter-node"]
   web -. implements .-> core
   node -. implements .-> core
   core --> lex["packages/lexicons"]
 ```
 
-Package names, the shape of the adapter interfaces, and where test vectors and
-the conformance suite live are still open (see §10).
+The `@atproto-vault` scope follows the placeholder project name and will be
+renamed with it. The shape of the adapter interfaces, and where test vectors
+and the conformance suite live, are still open (see §10).
 
 The protocol MUST NOT depend on the reference implementation.
 
@@ -287,8 +288,8 @@ possibly to other members. Owner DIDs are public identifiers.
    `vault.scrolls.org`, which the project controls.
 7. **Project name and branding.** `atproto-vault` is a placeholder.
 8. **Implementation structure.** Partly decided: core, Lexicon and
-   per-platform adapter packages (§6). Still open: package names, the adapter
-   interfaces, and where test vectors and the conformance suite live.
+   per-platform adapter packages under `@atproto-vault/*` (§6). Still open:
+   the adapter interfaces, and where test vectors and the conformance suite live.
 
 ## 11. References
 

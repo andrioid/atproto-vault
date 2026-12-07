@@ -40,8 +40,9 @@ Don't write unit tests for other internals unless the change calls for it.
   audited libraries. Never handle real secrets. Mark test-only crypto clearly
   and keep it out of production builds.
 - **Core boundaries.** The client core has no DOM, extension or Node
-  dependencies (ARC-02). Package structure is undecided, so don't scaffold
-  packages until it has been agreed.
+  dependencies (ARC-02). Packages follow RFC 001 §6: core, Lexicons and one
+  adapter package per platform. Don't add packages outside that structure
+  without agreeing it first.
 - **Opinions over options.** Avoid settings, configuration and options.
   Understand the user flow well enough that they are not needed (UX-01). The
   exception is a security decision only the user can make, such as unlock
