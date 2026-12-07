@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "requirements-yaml": {
+      "commit": "22cad1040e68fd03204d7c5b8f85764fadce1df9",
+      "computedHash": "3c6d1b3c6132d275aea72b4e850594c5823402888c745ac902ca72cd4a13d01d",
+      "skillPath": "skills/requirements-yaml/SKILL.md",
+      "source": "andrioid/requirements-yaml",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

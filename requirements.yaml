@@ -1,0 +1,133 @@
+# requirements-yaml — one line per requirement, edit by hand.
+# line:   <ID>: observable capability; so that value.
+# groups: functional(area -> "As a <role>, I can:" -> ID) · non_functional & domain sections(group -> ID) · deferred(area -> "[deferred] ID")
+# ids:    PREFIX-NN, uppercase, stable, never reused.
+# docs:   optional map (kept at the file's end) of <filename> -> description of what it is and when to read it.
+# goals/non_goals: optional lists, kept first, set only by the human — one distilled line each, not requirements: no IDs, no clauses.
+# roles:  optional map (kept before functional) of <role> -> who they are; names match the "As a <role>" headings.
+# yaml-language-server: $schema=./requirements.schema.json
+goals:
+  - Create an interoperable standard for storing secrets on Atproto
+  - Create a fully featured password-manager client on top
+
+non_goals:
+  - Derive vault keys from ATProto authentication or signing keys.
+  - Invent new cryptographic constructions.
+
+roles:
+  user: a person with an ATProto account who owns personal vaults and may belong to shared vaults.
+  reader: a member of a shared vault who may read and use its secrets.
+  editor: a member of a shared vault who may also create, update and delete its secrets.
+  administrator: a member of a shared vault who may also manage membership, key rotation and retention.
+  implementer: a developer building an independent client or server against the published specifications.
+
+functional:
+  # protocol areas: one per RFC; every conforming client must satisfy them.
+  vaults: # RFC 0004
+    As a user, I can:
+      VLT-01: create a personal vault stored alongside my own ATProto data; so that I own my encrypted secrets without a separate password-manager subscription.
+      VLT-02: hold several vaults with different owners at once; so that different access boundaries stay separate.
+      VLT-03: create a vault owned by a group rather than by me; so that team secrets belong to the group, not the member who created them.
+  secrets: # RFC 0004
+    As a user, I can:
+      ITM-01: save, edit and delete logins, notes, one-time-code seeds and other secret fields; so that all my credentials live in one place.
+      ITM-02: view and restore earlier retained versions of a secret; so that mistaken edits can be undone.
+      ITM-03: export my vaults in a usable form; so that I am never locked into this client.
+      ITM-04: delete a secret together with its retained history; so that a mistaken entry does not linger.
+      ITM-07: add free-text notes to any secret; so that the context I need stays with the credential.
+  unlock: # RFC 0003
+    As a user, I can:
+      UNL-01: unlock with my master password plus an independently generated secret key; so that neither a stolen password nor stolen server data alone opens my vaults.
+      UNL-02: unlock with my master password plus a hardware security key in place of the secret key; so that the second secret never exists as copyable software.
+      UNL-03: switch between unlock modes after proving the new mechanism; so that no weaker fallback remains active.
+      UNL-04: enroll more than one hardware security key; so that losing one key does not lose my vaults.
+  sync: # RFC 0005
+    As a user, I can:
+      SYN-01: read and edit my vaults while offline; so that I keep access during outages.
+      SYN-02: have changes made on any of my devices reach the others; so that every device eventually converges.
+      SYN-03: see conflicting edits to the same secret and resolve them explicitly; so that no edit is silently lost.
+      SYN-04: be warned when synced data was tampered with, forked or rolled back, wherever trusted state allows detection; so that an untrusted server cannot silently alter my vault.
+  sharing: # RFC 0006
+    As a reader, I can:
+      SHR-01: use the secrets in a shared vault; so that I can do my work without holding personal copies.
+    As an editor, I can:
+      SHR-02: create, update and delete secrets in a shared vault; so that the team maintains its credentials together.
+    As an administrator, I can:
+      SHR-03: grant and change members' roles; so that access matches each member's responsibility.
+      SHR-04: remove a member and rotate the vault's keys; so that the removed member cannot read later changes.
+    As a user, I can:
+      SHR-05: verify another member's identity out of band before trusting their keys; so that a compromised account or server cannot substitute keys.
+      SHR-06: be alerted when a member's identity keys change; so that key substitution cannot happen silently.
+  recovery: # RFC 0007
+    As a user, I can:
+      REC-01: keep an offline backup of my secret key that still requires my master password; so that losing my devices need not lose my vaults.
+      REC-02: enroll a new device from one of my trusted devices; so that I can add devices without weakening unlock.
+      REC-03: create and restore encrypted vault backups independent of my PDS; so that a PDS outage or deletion does not lose my data.
+      REC-04: move my vaults with my ATProto account to another PDS; so that my vaults are not tied to a hosting provider.
+  conformance: # RFC 0008
+    As an implementer, I can:
+      CNF-01: build an interoperable client from the published specifications alone; so that the protocol does not depend on the reference client or a proprietary backend.
+      CNF-02: check my client against published test vectors and conformance tests; so that independent clients interoperate.
+      CNF-03: identify the format and cryptographic-suite version of every stored object; so that wire formats and crypto can evolve independently of client releases.
+  # client areas: one per reference app; abilities specific to that client.
+  browser_extension:
+    As a user, I can:
+      BEX-01: fill a saved credential only into a site whose origin matches it; so that look-alike sites never receive my credentials.
+      BEX-02: generate strong passwords while signing up or changing a password; so that I do not reuse or invent weak credentials.
+      BEX-03: have unlocked vaults lock again automatically; so that an unattended device does not keep exposing secrets.
+      BEX-04: search and filter my secrets on my own device; so that no server ever sees plaintext or my queries.
+      BEX-05: see and fill the current one-time code for a site; so that two-factor sign-in needs no separate authenticator app.
+  cli:
+    As a user, I can:
+      CLI-01: use my vaults from a terminal; so that scripts and headless environments can reach my secrets without a browser.
+      CLI-02: generate strong passwords; so that I do not reuse or invent weak credentials.
+      CLI-03: have unlocked vaults lock again automatically; so that an unattended device does not keep exposing secrets.
+      CLI-04: search and filter my secrets on my own device; so that no server ever sees plaintext or my queries.
+      CLI-05: print the current one-time code for a secret; so that two-factor sign-in needs no separate authenticator app.
+
+non_functional:
+  security:
+    SEC-01: no PDS, server or provider can read any sensitive vault content, including titles, URLs, usernames and tags; so that stolen or exposed ciphertext discloses no plaintext.
+    SEC-02: control of a user's ATProto account alone neither unlocks their vaults nor authorizes membership changes; so that account takeover does not become vault takeover.
+    SEC-03: conforming clients reject forged or modified revisions and unauthorized membership changes; so that tampering by a server or member is detected.
+    SEC-04: vault confidentiality resists quantum-capable adversaries from the first release; so that ciphertext harvested today stays confidential.
+    SEC-05: recovery only restores the original unlock requirements and never adds another way to decrypt; so that recovery cannot become a backdoor.
+    SEC-06: cryptography comes only from established, reviewed protocols and maintained, audited libraries; so that security rests on reviewed work.
+    SEC-07: decrypted keys never reach web page contexts, and only the credential for a verified origin is released; so that a hostile page cannot extract the vault.
+    SEC-10: members added to a shared vault can read only current revisions, never history from before they joined; so that old passwords and past mistakes are not exposed to newcomers.
+    SEC-08: test-only cryptography cannot run in production builds; so that prototypes never protect real secrets with unsafe code.
+    SEC-09: an independent cryptographic and application security review precedes any recommendation for real-world use; so that users do not rely on unreviewed security.
+  privacy:
+    PRV-01: the metadata still visible to a PDS is documented; so that users understand what remains observable.
+  architecture:
+    ARC-01: ordinary operation needs no service beyond the user's own PDS; so that the system works without a proprietary backend.
+    ARC-02: the client core runs headless with platform specifics injected; so that browser, CLI and native clients share one implementation.
+  usability:
+    UX-01: clients work without settings, configuration or options, because their flows make them unnecessary; so that users get the right behaviour without having to understand or tune a password manager.
+  platforms:
+    PLT-01: the browser extension works in Chromium-based browsers and Firefox; so that most desktop users can adopt it whatever browser they use.
+    PLT-02: the CLI runs on Linux, macOS and Windows; so that every desktop user can script against their vaults.
+
+deferred:
+  recovery:
+    "[deferred] REC-05": recover the existing secret key from threshold shares held by trusted people; so that social recovery is possible without an alternative vault key.
+  secrets:
+    "[deferred] ITM-05": import from other password managers, starting with 1Password; so that switching is painless.
+    "[deferred] ITM-06": store and use passkeys; so that the vault covers modern credentials.
+    "[deferred] ITM-08": store SSH keys and sign with them without exposing the private key; so that developers keep SSH keys in the vault too.
+    "[deferred] ITM-09": add custom key/value fields to a secret; so that API keys and additional information fit any secret.
+  native:
+    "[deferred] NAT-01": use vaults from native desktop and mobile clients with system autofill; so that the vault works everywhere, not only in the browser.
+  privacy:
+    "[deferred] PRV-02": pad records to hide sizes and counts; so that less metadata leaks to the PDS.
+
+docs:
+  rfcs/README.md: RFC process, statuses and index — read before writing or changing a specification.
+  rfcs/0001-architecture.md: architecture, goals and threat model — read before adding requirements to any area.
+  rfcs/0002-cryptographic-identity-and-keys.md: key hierarchy and crypto suite — read before any requirement touching keys or encryption.
+  rfcs/0003-unlock-modes.md: unlock modes and hardware keys — read before changing the unlock area.
+  rfcs/0004-lexicons.md: vault and secret records — read before changing the vaults or secrets areas.
+  rfcs/0005-revisions-and-sync.md: revisions, sync and conflicts — read before changing the sync area.
+  rfcs/0006-shared-vaults.md: shared vaults, roles and rotation — read before changing the sharing area.
+  rfcs/0007-backup-recovery-migration.md: backup, recovery and migration — read before changing the recovery area.
+  rfcs/0008-client-conformance.md: client conformance — read before changing the conformance area or client areas.

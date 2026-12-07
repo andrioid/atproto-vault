@@ -1,0 +1,33 @@
+[tools]
+node = "24"
+
+[env]
+_.path = ["{{config_root}}/node_modules/.bin"]
+
+[tasks.install]
+description = "Install npm workspace dependencies"
+run = "npm install"
+
+[tasks.test]
+description = "Run unit tests"
+run = "vitest run --passWithNoTests"
+
+[tasks.lint]
+description = "Lint with oxlint (strict, type-aware)"
+run = "oxlint --no-error-on-unmatched-pattern"
+
+[tasks.format]
+description = "Format with oxfmt"
+run = "oxfmt"
+
+[tasks."format:check"]
+description = "Check formatting with oxfmt"
+run = "oxfmt --check"
+
+[tasks."req:check"]
+description = "Check requirements.yaml format and ID coverage"
+run = "node .agents/skills/requirements-yaml/scripts/check.mjs requirements.yaml"
+
+[tasks.check]
+description = "Run every check"
+depends = ["lint", "format:check", "test", "req:check"]
