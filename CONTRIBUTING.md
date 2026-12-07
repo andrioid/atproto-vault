@@ -62,6 +62,9 @@ mise run site:docker # build the site image (Caddy, HTTP on 8080)
 mise tasks          # list all tasks
 ```
 
+CI runs `mise run check` on Tangled's spindle for pushes and pull requests to
+`main` (`.tangled/workflows/check.yml`).
+
 ## Licensing
 
 Code contributions are licensed under Apache-2.0, and RFC text under

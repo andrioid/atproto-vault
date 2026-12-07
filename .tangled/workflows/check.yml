@@ -1,0 +1,27 @@
+# Runs every check on Tangled's spindle (https://tangled.org/docs/spindles/).
+# Node comes from nixpkgs, because Mise's prebuilt Node does not run on NixOS.
+# Mise is used only as the task runner.
+when:
+  - event: ["push", "pull_request"]
+    branch: main
+
+engine: microvm
+image: nixos
+
+dependencies:
+  - nodejs_24
+  - mise
+
+environment:
+  MISE_DISABLE_TOOLS: node
+
+steps:
+  - name: install
+    command: |
+      export MISE_TRUSTED_CONFIG_PATHS="$PWD"
+      mise run install
+
+  - name: check
+    command: |
+      export MISE_TRUSTED_CONFIG_PATHS="$PWD"
+      mise run check
