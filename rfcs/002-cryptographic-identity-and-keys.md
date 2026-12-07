@@ -10,9 +10,71 @@
 
 The key hierarchy (unlock material, key-store keys, user identity key pairs, per-vault keys), the post-quantum crypto suite, KDF, key wrapping, nonces, domain separation, canonical encoding, algorithm identifiers and downgrade resistance.
 
+## Decisions
+
+- **No cryptographic algorithm or construction is settled.** Everything in
+  this RFC, including the provisional suite, is for experimenting only.
+  Choosing the final suite needs review by cryptographers, not only by the
+  project's contributors, before anything here becomes normative (SEC-06,
+  SEC-09).
+
+- The crypto suite is pluggable. Every encrypted or signed object names its
+  suite with an explicit identifier (CNF-03). The core reaches primitives only
+  through the crypto adapter, so a suite can be added or replaced without
+  changing the protocol logic.
+- The suite is not decided yet. Until it is, the reference implementation uses
+  one provisional suite built on the candidate baseline. Its key envelopes use
+  pure ML-KEM-1024 in HPKE, as defined in draft-ietf-hpke-pq, with no
+  classical hybrid. Its identifier marks it as provisional. Data it protects is
+  not guaranteed to stay readable once the final suite is chosen, and it must
+  not protect real secrets (SEC-08, SEC-09).
+
 ## Open questions
 
 - Which reviewed hybrid PQ encryption/message format? (ML-KEM alone is not authenticated encryption.)
 - Candidate baseline: AES-256-GCM, Argon2id, ML-KEM-1024, ML-DSA-87, platform CSPRNG. None of these are approved yet.
 - Library audit scope and browser compatibility (Web Crypto, WASM Argon2id, e.g. `@noble/post-quantum`, which is not an endorsement).
 - How are user public keys published and pinned?
+
+## Research notes: age and SOPS
+
+Checked on 2026-12-07. These notes inform the open questions above. They are
+not decisions.
+
+- **age** ([C2SP spec](https://c2sp.org/age), format `age-encryption.org/v1`)
+  has had a native hybrid post-quantum recipient since v1.3.0 (2025-12). It
+  is MLKEM768-X25519 (X-Wing) through HPKE, using the KEM from
+  draft-ietf-hpke-pq. Since v1.4.0 (2026-12), `age-keygen` makes PQ keys by
+  default. A random file key is wrapped once per recipient. That is the same
+  shape as our per-vault key in per-member key envelopes.
+- **typage** (`age-encryption` on npm) is the TypeScript implementation. It
+  supports the PQ recipient and runs in browsers and Node. It is built on
+  `@noble/*` and also supports WebAuthn PRF.
+- **SOPS** has no PQ work of its own. It gained age's hybrid PQ identities in
+  3.12.0.
+- **Mismatches with the candidate baseline:**
+  - age uses ML-KEM-768, not ML-KEM-1024. draft-ietf-hpke-pq also defines
+    MLKEM1024-P384, but age doesn't implement it.
+  - age's payload cipher is ChaCha20-Poly1305, not AES-256-GCM.
+  - age's passphrase recipient uses scrypt, not Argon2id, and has to be the
+    only recipient of a file. Unlock with a password and a secret key (UNL-01)
+    would need its own KDF step outside age.
+  - age does not authenticate senders, by design. Revisions and membership
+    still need a separate signature layer (SEC-03), and binding signatures to
+    ciphertext needs care.
+- **Audits:**
+  - `@noble/post-quantum` has no independent audit, and ML-DSA signing is not
+    constant-time.
+  - `@noble/hashes` and `@noble/ciphers` were audited at v1.0.0. The hashes
+    audit excluded Argon2, and typage depends on their 2.x releases.
+  - We found no independent audit of age or typage.
+
+### Open questions raised
+
+- Should the final suite use age's X-Wing recipients (ML-KEM-768) in place of
+  ML-KEM-1024? Undecided. The pluggable suite keeps both options open. (SEC-04,
+  SEC-06)
+- Should the final suite be hybrid (for example MLKEM1024-P384 or X-Wing), so
+  that it stays secure if ML-KEM or its implementation fails? The provisional
+  suite uses pure ML-KEM-1024.
+

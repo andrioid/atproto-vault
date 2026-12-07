@@ -215,8 +215,33 @@ deferred (PRV-02).
 ## 6. Reference implementation
 
 The reference implementation is a monorepo (npm workspaces, Mise tasks):
-`apps/` holds user-facing clients and `packages/` holds shared libraries. How
-to split it into packages and adapters is still open (see §10).
+`apps/` holds user-facing clients and `packages/` holds shared libraries.
+
+Packages are split along the adapter boundary of §3.1 (ARC-02):
+
+- `packages/core`: the headless core. Pure protocol logic with no DOM,
+  browser-extension or Node dependencies.
+- `packages/lexicons`: the Lexicon schemas (RFC 004) and types generated from
+  them.
+- One adapter package per platform (for example, a web adapter for IndexedDB,
+  Web Crypto and WebAuthn, and a Node adapter). Each implements the core's
+  storage, network, crypto and authenticator interfaces.
+- Apps depend on the core and on the adapters for their platform, and wire them
+  together. Apps contain no protocol logic.
+
+```mermaid
+flowchart LR
+  ext["apps/browser-extension"] --> core["packages/core"]
+  cli["apps/cli"] --> core
+  ext --> web["web adapter"]
+  cli --> node["Node adapter"]
+  web -. implements .-> core
+  node -. implements .-> core
+  core --> lex["packages/lexicons"]
+```
+
+Package names, the shape of the adapter interfaces, and where test vectors and
+the conformance suite live are still open (see §10).
 
 The protocol MUST NOT depend on the reference implementation.
 
@@ -261,8 +286,9 @@ possibly to other members. Owner DIDs are public identifiers.
 6. **Lexicon namespace.** Decided: `org.scrolls.vault.*`, from the domain
    `vault.scrolls.org`, which the project controls.
 7. **Project name and branding.** `atproto-vault` is a placeholder.
-8. **Implementation structure.** Packages, adapter boundaries, and where
-   Lexicons, test vectors and the conformance suite live in the repo.
+8. **Implementation structure.** Partly decided: core, Lexicon and
+   per-platform adapter packages (§6). Still open: package names, the adapter
+   interfaces, and where test vectors and the conformance suite live.
 
 ## 11. References
 

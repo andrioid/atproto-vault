@@ -10,7 +10,17 @@
 
 Standard mode (master password + 256-bit software secret key), hardware mode (master password + hardware-derived secret), switching between modes with key rotation, atomic transition and crash recovery, and auto-lock.
 
+## Decisions
+
+- Auto-lock follows one fixed rule with no settings (BEX-03, UX-01). An
+  unlocked client locks after a fixed idle period, immediately when the
+  operating system's screen locks, and when the browser closes.
+
 ## Open questions
+
+- The length of the fixed idle period, and what counts as activity.
+- The equivalent auto-lock rule for the CLI (CLI-03), which has no screen-lock
+  or browser-close signal of its own.
 
 - WebAuthn PRF: relying-party binding, cross-client portability, extension support.
 - Enrolling and using multiple backup hardware keys without a software fallback.
