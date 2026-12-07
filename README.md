@@ -31,6 +31,7 @@ involved.
 | `rfcs/` | protocol specifications ([index](rfcs/README.md)) |
 | `apps/` | user-facing clients (none yet) |
 | `packages/` | shared libraries (none yet) |
+| `site/` | static site (Astro Starlight) that serves the RFCs and requirements |
 
 ## Contributing
 

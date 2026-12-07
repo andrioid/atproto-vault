@@ -1,0 +1,169 @@
+---
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+
+import {
+  bareId,
+  humanize,
+  parseRequirements,
+  requirementAnchor,
+  splitLine,
+} from "../lib/requirements.ts";
+import requirementsText from "../../../requirements.yaml?raw";
+
+const req = parseRequirements(requirementsText);
+
+const headings = [
+  ...(req.goals.length > 0 ? [{ depth: 2, slug: "goals", text: "Goals" }] : []),
+  ...(req.non_goals.length > 0 ? [{ depth: 2, slug: "non-goals", text: "Non-goals" }] : []),
+  { depth: 2, slug: "functional", text: "Functional" },
+  ...Object.keys(req.functional).map((a) => ({ depth: 3, slug: `area-${a}`, text: humanize(a) })),
+  { depth: 2, slug: "non-functional", text: "Non-functional" },
+  ...Object.keys(req.non_functional).map((g) => ({
+    depth: 3,
+    slug: `nfr-${g}`,
+    text: humanize(g),
+  })),
+  { depth: 2, slug: "deferred", text: "Deferred" },
+];
+
+const rows = (lines: Readonly<Record<string, string>>) =>
+  Object.entries(lines).map(([key, line]) => {
+    const { capability, value } = splitLine(line);
+    return { id: bareId(key), capability, value };
+  });
+---
+
+<StarlightPage
+  frontmatter={{
+    title: "Requirements",
+    description: "requirements.yaml, the source of truth for the protocol and clients.",
+  }}
+  headings={headings}
+>
+  <p>
+    Rendered from <code>requirements.yaml</code>, the source of truth. RFCs reflect these
+    requirements and cite their IDs.
+  </p>
+
+  {
+    req.goals.length > 0 && (
+      <>
+        <h2 id="goals">Goals</h2>
+        <ul>
+          {req.goals.map((g) => (
+            <li>{g}</li>
+          ))}
+        </ul>
+      </>
+    )
+  }
+  {
+    req.non_goals.length > 0 && (
+      <>
+        <h2 id="non-goals">Non-goals</h2>
+        <ul>
+          {req.non_goals.map((g) => (
+            <li>{g}</li>
+          ))}
+        </ul>
+      </>
+    )
+  }
+
+  <h2 id="functional">Functional</h2>
+  {
+    Object.entries(req.functional).map(([area, roles]) => (
+      <>
+        <h3 id={`area-${area}`}>{humanize(area)}</h3>
+        {Object.entries(roles).map(([heading, lines]) => {
+          const role = /^As an? (\w+)/.exec(heading)?.[1];
+          return (
+            <>
+              <p>
+                <strong>{heading}</strong>
+                {role !== undefined && req.roles[role] !== undefined && (
+                  <>
+                    <br />
+                    <small>{req.roles[role]}</small>
+                  </>
+                )}
+              </p>
+              <table>
+                <tbody>
+                  {rows(lines).map((r) => (
+                    <tr id={requirementAnchor(r.id)}>
+                      <td>
+                        <a href={`#${requirementAnchor(r.id)}`}>
+                          <code>{r.id}</code>
+                        </a>
+                      </td>
+                      <td>
+                        {r.capability}
+                        <br />
+                        <small>so that {r.value}</small>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          );
+        })}
+      </>
+    ))
+  }
+
+  <h2 id="non-functional">Non-functional</h2>
+  {
+    Object.entries(req.non_functional).map(([group, lines]) => (
+      <>
+        <h3 id={`nfr-${group}`}>{humanize(group)}</h3>
+        <table>
+          <tbody>
+            {rows(lines).map((r) => (
+              <tr id={requirementAnchor(r.id)}>
+                <td>
+                  <a href={`#${requirementAnchor(r.id)}`}>
+                    <code>{r.id}</code>
+                  </a>
+                </td>
+                <td>
+                  {r.capability}
+                  <br />
+                  <small>so that {r.value}</small>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </>
+    ))
+  }
+
+  <h2 id="deferred">Deferred</h2>
+  <p>Not yet: these are planned but must not be built.</p>
+  <table>
+    <tbody>
+      {
+        Object.entries(req.deferred).flatMap(([area, lines]) =>
+          rows(lines).map((r) => (
+            <tr id={requirementAnchor(r.id)}>
+              <td>
+                <a href={`#${requirementAnchor(r.id)}`}>
+                  <code>{r.id}</code>
+                </a>
+              </td>
+              <td>
+                {r.capability}
+                <br />
+                <small>
+                  so that {r.value} · <em>{humanize(area)}</em>
+                </small>
+              </td>
+            </tr>
+          )),
+        )
+      }
+    </tbody>
+  </table>
+</StarlightPage>

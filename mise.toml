@@ -30,4 +30,14 @@ run = "node .agents/skills/requirements-yaml/scripts/check.mjs requirements.yaml
 
 [tasks.check]
 description = "Run every check"
-depends = ["lint", "format:check", "test", "req:check"]
+depends = ["lint", "format:check", "test", "req:check", "site:build"]
+
+[tasks."site:dev"]
+description = "Serve the RFC site locally with live reload"
+dir = "site"
+run = "astro dev"
+
+[tasks."site:build"]
+description = "Build the static RFC site into site/dist"
+dir = "site"
+run = "astro build"

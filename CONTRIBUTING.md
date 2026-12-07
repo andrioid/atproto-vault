@@ -46,7 +46,8 @@ Don't write unit tests for other internals unless the change calls for it.
   Understand the user flow well enough that they are not needed (UX-01). The
   exception is a security decision only the user can make, such as unlock
   mode. Offer it within the flow where it arises, never on a settings screen.
-- **Diagrams.** Use Mermaid code blocks.
+- **Diagrams.** Use Mermaid code blocks. The site renders them to SVG at build
+  time with [Pele](https://pele.run), and an invalid diagram fails the build.
 
 ## Tooling
 
@@ -55,7 +56,8 @@ Don't write unit tests for other internals unless the change calls for it.
 ```sh
 mise install        # toolchain
 mise run install    # npm workspace dependencies
-mise run check      # lint, format check, tests, requirements check
+mise run check      # lint, format check, tests, requirements check, site build
+mise run site:dev   # browse the RFCs and requirements at localhost:4321
 mise tasks          # list all tasks
 ```
 

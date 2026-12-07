@@ -33,5 +33,13 @@
     "typescript/no-unsafe-return": "error",
     "typescript/no-unsafe-argument": "error"
   },
-  "ignorePatterns": ["**/dist/**", ".agents/**", ".claude/**"]
+  "ignorePatterns": ["**/dist/**", ".agents/**", ".claude/**"],
+  "overrides": [
+    {
+      "files": ["site/src/lib/remark-*.ts", "site/src/lib/rfcs-loader.ts"],
+      "rules": {
+        "typescript/prefer-readonly-parameter-types": "off"
+      }
+    }
+  ]
 }
