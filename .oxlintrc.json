@@ -38,7 +38,14 @@
         "allow": [
           {
             "from": "lib",
-            "name": ["Uint8Array", "RequestInit", "IDBRequest", "SubmitEvent"]
+            "name": [
+              "Uint8Array",
+              "RequestInit",
+              "IDBRequest",
+              "SubmitEvent",
+              "HTMLElement",
+              "HTMLFormElement"
+            ]
           },
           {
             "from": "package",

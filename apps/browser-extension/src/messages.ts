@@ -1,19 +1,12 @@
+import type { VaultStatus } from "./ui/vault-client.ts";
+
+export type { VaultStatus } from "./ui/vault-client.ts";
+
 /**
  * Messages between the extension's contexts, and the sender checks from
  * RFC 008. `runtime.sendMessage` reaches every extension context, so each
  * message names its target and every listener checks the sender.
  */
-
-/** What the popup shows. */
-export interface VaultStatus {
-  readonly did: string | undefined;
-  readonly signedIn: boolean;
-  /** Whether this device has the account's key store (cached locally). */
-  readonly hasAccount: boolean;
-  /** Whether the secret key is stored on this device (RFC 003). */
-  readonly hasSecretKey: boolean;
-  readonly unlocked: boolean;
-}
 
 export type KeyHolderRequest =
   | { readonly target: "keyHolder"; readonly type: "status" }

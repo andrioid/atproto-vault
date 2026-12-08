@@ -5,6 +5,9 @@
   "description": "Reference browser extension for Chromium and Firefox (PLT-01).",
   "license": "Apache-2.0",
   "type": "module",
+  "exports": {
+    "./ui": "./src/ui/vault-ui.ts"
+  },
   "scripts": {
     "build": "node scripts/build.ts"
   },

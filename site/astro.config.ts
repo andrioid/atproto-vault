@@ -30,6 +30,7 @@ export default defineConfig({
       sidebar: [
         { label: "Overview", link: "/" },
         { label: "Requirements", link: "/requirements/" },
+        { label: "Demo", link: "/demo/" },
         { label: "RFCs", items: rfcSidebarItems },
       ],
     }),

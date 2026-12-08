@@ -1,0 +1,109 @@
+---
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+---
+
+<StarlightPage frontmatter={{ title: "Demo", description: "Try the extension's vault flow in your browser." }}>
+  <p>
+    This is the browser extension's popup, running here with the real client core and the
+    <code>experimental-0</code> crypto suite. Sign-in is simulated, and the PDS is a stand-in held in
+    this page's memory: nothing leaves your browser, and reloading the page resets the demo.
+  </p>
+  <p>
+    <strong>Prototype.</strong> The crypto is unsettled and unreviewed (RFC 002). Don't type a password
+    you use anywhere else.
+  </p>
+  <p>Try it:</p>
+  <ol>
+    <li>Sign in with any handle, for example <code>alice.example.com</code>.</li>
+    <li>Create a vault, and note the secret key.</li>
+    <li>Lock, then unlock with your master password.</li>
+    <li>Choose <em>Simulate a new device</em>: unlocking now also needs the secret key.</li>
+  </ol>
+
+  <div class="demo">
+    <div class="popup not-content">
+      <p class="warning">Prototype. Do not use with real secrets.</p>
+      <div id="demo-app"></div>
+      <p id="demo-error" class="error" role="alert"></p>
+    </div>
+    <div class="pds not-content">
+      <p><strong>On the stand-in PDS</strong></p>
+      <pre id="demo-pds">Nothing yet.</pre>
+      <button id="demo-new-device" type="button">Simulate a new device</button>
+    </div>
+  </div>
+</StarlightPage>
+
+<script>
+  import { mountVaultUi } from "@atproto-vault/browser-extension/ui";
+  import { createDemoVault } from "../demo/demo-client.ts";
+  import { describeStored } from "../demo/describe.ts";
+
+  const root = document.querySelector<HTMLElement>("#demo-app");
+  const errorLine = document.querySelector<HTMLElement>("#demo-error");
+  const pds = document.querySelector<HTMLElement>("#demo-pds");
+  const newDevice = document.querySelector<HTMLButtonElement>("#demo-new-device");
+  if (root !== null && errorLine !== null && pds !== null && newDevice !== null) {
+    const demo = createDemoVault();
+    const showPds = (): void => {
+      pds.textContent = describeStored(demo.stored());
+    };
+    const refresh = await mountVaultUi(root, errorLine, demo.client);
+    new MutationObserver(showPds).observe(root, { childList: true, subtree: true });
+    newDevice.addEventListener("click", () => {
+      demo.newDevice();
+      errorLine.textContent = "";
+      refresh().catch((error: unknown) => {
+        errorLine.textContent = String(error);
+      });
+    });
+  }
+</script>
+
+<style>
+  .demo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    align-items: flex-start;
+  }
+  .popup {
+    width: 320px;
+    padding: 12px;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 8px;
+    font-size: 14px;
+  }
+  .pds {
+    flex: 1;
+    min-width: 260px;
+  }
+  .pds pre {
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .warning {
+    color: var(--sl-color-orange);
+    font-size: 12px;
+  }
+  .error {
+    color: var(--sl-color-red);
+  }
+  .popup :global(form) {
+    display: grid;
+    gap: 8px;
+  }
+  .popup :global(input),
+  .popup :global(button),
+  .pds button {
+    font: inherit;
+    padding: 6px;
+  }
+  .popup :global(code) {
+    display: block;
+    padding: 8px;
+    word-break: break-all;
+    background: var(--sl-color-gray-6);
+  }
+</style>
