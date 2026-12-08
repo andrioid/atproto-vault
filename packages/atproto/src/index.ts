@@ -1,0 +1,8 @@
+/**
+ * Everything that talks ATProto (RFC 001 §6). This is the only package that
+ * depends on an ATProto library (currently atcute), and its public API uses
+ * only web-standard and `@atproto-vault/*` types, so swapping the library
+ * changes nothing outside this package.
+ */
+export type { PdsSession } from "./session.ts";
+export { PdsError, spacesKeyStoreRepository } from "./key-store.ts";

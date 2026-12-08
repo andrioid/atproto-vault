@@ -1,0 +1,23 @@
+{
+  "name": "@atproto-vault/atproto",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Everything that talks ATProto: Spaces repositories, OAuth sign-in. The only package that depends on an ATProto library.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@atcute/atproto": "^5.0.0",
+    "@atcute/client": "^6.0.0",
+    "@atcute/lexicons": "^3.0.0",
+    "@atcute/multibase": "^1.2.5",
+    "@atproto-vault/core": "0.0.0",
+    "@atproto-vault/lexicons": "0.0.0"
+  },
+  "devDependencies": {
+    "@atproto-vault/crypto": "0.0.0",
+    "@types/node": "^24.0.0"
+  }
+}

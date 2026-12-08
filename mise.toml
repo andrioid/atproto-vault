@@ -34,6 +34,8 @@ run = [
   "tsc -p packages/core",
   "tsc -p packages/lexicons",
   "tsc -p packages/crypto",
+  "tsc -p packages/atproto",
+  "tsc -p packages/atproto/test",
   "tsc -p packages/adapter-web",
   "tsc -p apps/browser-extension",
   "tsc -p apps/browser-extension/scripts",
@@ -43,6 +45,19 @@ run = [
 description = "Build the browser extension into apps/browser-extension/dist"
 dir = "apps/browser-extension"
 run = "node scripts/build.ts"
+
+[tasks."dev:up"]
+description = "Start the local PLC and PDS (Docker)"
+run = "docker compose -f dev/compose.yaml up -d --build --wait"
+
+[tasks."dev:down"]
+description = "Stop the local PLC and PDS and wipe their data"
+run = "docker compose -f dev/compose.yaml down"
+
+[tasks."test:pds"]
+description = "Run integration tests against the local PDS (needs dev:up)"
+env = { ATPROTO_VAULT_PDS_URL = "http://localhost:2583" }
+run = "vitest run packages/atproto"
 
 [tasks.check]
 description = "Run every check"

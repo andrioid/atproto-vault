@@ -1,0 +1,35 @@
+# Local ATProto stack for development: an in-memory PLC and the reference PDS
+# (0.6.0 or later has Spaces). Nothing here talks to public infrastructure, and
+# all data lives in tmpfs, so `mise run dev:down` wipes it.
+name: atproto-vault-dev
+services:
+  plc:
+    build: ./plc
+    ports: ["127.0.0.1:2582:2582"]
+  pds:
+    # Image 0.4.6000, which contains @atproto/pds 0.6.0. Pinned by digest because
+    # image tags do not follow the @atproto/pds version.
+    image: ghcr.io/bluesky-social/pds@sha256:56a265473c54e76aa69902f73a6ec6eb44d90b49a40526a725bcf69ec3e22f93
+    depends_on: [plc]
+    ports: ["127.0.0.1:2583:2583"]
+    environment:
+      PDS_DEV_MODE: "true"
+      PDS_HOSTNAME: localhost
+      PDS_PORT: "2583"
+      PDS_DID_PLC_URL: http://plc:2582
+      PDS_DATA_DIRECTORY: /pds
+      PDS_BLOBSTORE_DISK_LOCATION: /pds/blobs
+      PDS_SERVICE_HANDLE_DOMAINS: .test
+      PDS_INVITE_REQUIRED: "false"
+      PDS_RATE_LIMITS_ENABLED: "false"
+      # Development-only values, not secrets.
+      PDS_ADMIN_PASSWORD: admin-pass
+      PDS_JWT_SECRET: jwt-secret-dev-only
+      PDS_PLC_ROTATION_KEY_K256_PRIVATE_KEY_HEX: 9d6c4e0f6b1f2a3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4
+      PDS_BSKY_APP_VIEW_URL: https://appview.invalid
+      PDS_BSKY_APP_VIEW_DID: did:example:invalid
+      PDS_MOD_SERVICE_URL: https://moderator.invalid
+      PDS_MOD_SERVICE_DID: did:example:invalid
+      PDS_CRAWLERS: ""
+      PDS_SPACES_MIGRATION_JITTER_WINDOW_MS: "0"
+    tmpfs: ["/pds"]

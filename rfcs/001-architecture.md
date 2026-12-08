@@ -231,8 +231,13 @@ Packages are split along the adapter boundary of §3.1 (ARC-02):
   dependencies of its own; apps inject the suites they support. Each suite is
   identified by its suite ID, and the package becomes less experimental as
   suites are reviewed.
-- `packages/lexicons` (`@atproto-vault/lexicons`): the Lexicon schemas (RFC 004) and types generated from
-  them.
+- `packages/atproto` (`@atproto-vault/atproto`): everything that talks
+  ATProto, such as Spaces repositories and OAuth sign-in. It is the only
+  package that depends on an ATProto library (currently atcute), and its
+  public API uses only web-standard and `@atproto-vault/*` types, so swapping
+  the library changes nothing outside it.
+- `packages/lexicons` (`@atproto-vault/lexicons`): the Lexicon schemas (RFC 004) and the names they
+  define. No ATProto library code.
 - One adapter package per platform: `@atproto-vault/adapter-web` (IndexedDB,
   Web Crypto, WebAuthn) and `@atproto-vault/adapter-node`. Each implements the core's
   storage, network, crypto and authenticator interfaces.
@@ -295,6 +300,12 @@ possibly to other members. Owner DIDs are public identifiers.
    - Records are capped at 1 MiB.
    - Only OAuth or full password sessions can use Spaces; app passwords can't.
      OAuth scopes can be limited to one space type and its collections.
+   - `createRecord` in a Space refuses to overwrite an existing record
+     (`RecordAlreadyExists`), so create-only writes are safe.
+   - After an account's Space and key store are created, the public
+     `describeRepo`, `sync.getRepo` and the DID document reveal neither
+     (PRV-03; checked by the integration tests). The PDS adds its own
+     `#atproto_kem` key to the DID document for Spaces, which is not ours.
 
    Still open: blobs, atomicity, quotas, retention, member-space access for
    shared vaults, and whether space import and export cover migration

@@ -7,7 +7,12 @@ import type { CryptoSuite, IdentityKeys, SealedKeyStore, UnlockMaterial } from "
  * (RFC 002). Injected so the core stays free of network code (ARC-02).
  */
 export interface KeyStoreRepository {
+  /** Resolves to undefined if the account has no key store yet. */
   readonly get: (did: string) => Promise<SealedKeyStore | undefined>;
+  /**
+   * Create-only: rejects with `AccountExistsError` if a key store already
+   * exists, so two devices can't replace each other's key store.
+   */
   readonly put: (did: string, sealed: SealedKeyStore) => Promise<void>;
 }
 

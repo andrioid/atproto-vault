@@ -38,14 +38,19 @@
         "allow": [
           {
             "from": "lib",
-            "name": ["Uint8Array"]
+            "name": ["Uint8Array", "RequestInit"]
+          },
+          {
+            "from": "package",
+            "name": ["Client"],
+            "package": "@atcute/client"
           }
         ],
         "treatMethodsAsReadonly": true
       }
     ]
   },
-  "ignorePatterns": ["**/dist/**", ".agents/**", ".claude/**", "spikes/**"],
+  "ignorePatterns": ["**/dist/**", ".agents/**", ".claude/**", "spikes/**", "dev/plc/**"],
   "overrides": [
     {
       "files": ["site/src/lib/remark-*.ts", "site/src/lib/rfcs-loader.ts"],

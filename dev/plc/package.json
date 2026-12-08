@@ -1,0 +1,11 @@
+{
+  "name": "atproto-vault-dev-plc",
+  "private": true,
+  "description": "Local in-memory PLC directory for development. Never talks to plc.directory.",
+  "type": "module",
+  "dependencies": {
+    "@did-plc/lib": "0.0.1",
+    "@did-plc/server": "0.0.1",
+    "express": "^4.18.2"
+  }
+}
