@@ -6,3 +6,6 @@ coverage/
 .env.*
 site/dist/
 site/.astro/
+dev/.local/
+dev/client-meta/public/
+apps/browser-extension/dev.config.json

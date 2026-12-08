@@ -8,6 +8,7 @@
     "requirements.schema.json",
     "package-lock.json",
     "spikes/**",
-    "dev/plc/**"
+    "dev/plc/**",
+    "dev/client-meta/**"
   ]
 }

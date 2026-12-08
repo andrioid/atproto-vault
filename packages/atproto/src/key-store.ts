@@ -1,3 +1,4 @@
+/// <reference types="@atcute/atproto" />
 import { Client } from "@atcute/client";
 import {
   AccountExistsError,

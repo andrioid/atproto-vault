@@ -1,14 +1,103 @@
 /**
- * Background context: a service worker on Chromium, a non-persistent
- * background script on Firefox (RFC 008).
- *
- * It holds no keys or secrets. It relays messages to the key holder, starts
- * the ATProto authorization flow and runs auto-lock. Chromium can stop it at
- * any time and Firefox unloads it when idle, so every listener is registered
- * synchronously at the top level and no state lives in module variables.
+ * Background context: the Chromium service worker (RFC 008). It holds no keys
+ * or secrets. It runs the authorization flow (offscreen documents can't call
+ * chrome.identity), relays to the key holder, and runs auto-lock. Chromium can
+ * stop it at any time, so listeners are registered at the top level and no
+ * state lives in module variables.
  */
+import {
+  type BackgroundRequest,
+  type KeyHolderRequest,
+  type MessageListener,
+  type VaultStatus,
+  addMessageListener,
+  isBackgroundRequest,
+  isReply,
+  isString,
+  isTrustedSender,
+  isVaultStatus,
+  replyValue,
+  settle,
+} from "./messages.ts";
 
 /** The fixed auto-lock idle period, in seconds (RFC 003, BEX-03). */
 const AUTO_LOCK_IDLE_SECONDS = 15 * 60;
 
+const OFFSCREEN_PATH = "offscreen.html";
+
+const ensureKeyHolder = async (): Promise<void> => {
+  if (await chrome.offscreen.hasDocument()) {
+    return;
+  }
+  await chrome.offscreen.createDocument({
+    url: OFFSCREEN_PATH,
+    reasons: [chrome.offscreen.Reason.WORKERS],
+    justification: "Holds the unlocked vault keys and derives keys in a worker.",
+  });
+};
+
+const askKeyHolder = async <T>(
+  request: KeyHolderRequest,
+  isValue: (value: unknown) => value is T,
+): Promise<T> => {
+  await ensureKeyHolder();
+  const reply: unknown = await chrome.runtime.sendMessage(request);
+  if (!isReply(reply)) {
+    throw new Error("No reply from the key holder");
+  }
+  return replyValue(reply, isValue);
+};
+
+/** Locking closes the key holder, which drops every key from memory. */
+const lock = async (): Promise<void> => {
+  if (await chrome.offscreen.hasDocument()) {
+    await chrome.offscreen.closeDocument();
+  }
+};
+
+const signIn = async (identifier: string): Promise<VaultStatus> => {
+  const url = await askKeyHolder(
+    { target: "keyHolder", type: "beginSignIn", identifier },
+    isString,
+  );
+  const redirectUrl = await chrome.identity.launchWebAuthFlow({ url, interactive: true });
+  if (redirectUrl === undefined) {
+    throw new Error("Sign-in was cancelled");
+  }
+  return askKeyHolder({ target: "keyHolder", type: "finishSignIn", redirectUrl }, isVaultStatus);
+};
+
+const handle = async (request: BackgroundRequest): Promise<VaultStatus | undefined> => {
+  switch (request.type) {
+    case "signIn": {
+      return signIn(request.identifier);
+    }
+    case "status": {
+      return askKeyHolder({ target: "keyHolder", type: "status" }, isVaultStatus);
+    }
+    case "lock": {
+      await lock();
+    }
+  }
+  return undefined;
+};
+
 chrome.idle.setDetectionInterval(AUTO_LOCK_IDLE_SECONDS);
+chrome.idle.onStateChanged.addListener((idleState) => {
+  if (idleState !== "active") {
+    void lock();
+  }
+});
+
+const onMessage: MessageListener = (message, sender, sendResponse) => {
+  if (!isBackgroundRequest(message)) {
+    return false;
+  }
+  if (!isTrustedSender(sender, ["popup.html"])) {
+    sendResponse({ ok: false, error: "Untrusted sender" });
+    return false;
+  }
+  void settle(handle(message)).then(sendResponse);
+  return true;
+};
+addMessageListener(onMessage);

@@ -39,6 +39,8 @@ run = [
   "tsc -p packages/adapter-web",
   "tsc -p apps/browser-extension",
   "tsc -p apps/browser-extension/scripts",
+  "tsc -p apps/browser-extension/e2e",
+  "tsc -p dev",
 ]
 
 [tasks."ext:build"]
@@ -46,8 +48,13 @@ description = "Build the browser extension into apps/browser-extension/dist"
 dir = "apps/browser-extension"
 run = "node scripts/build.ts"
 
+[tasks."dev:setup"]
+description = "Generate dev certificates, extension key and OAuth client metadata"
+run = "node dev/setup.ts"
+
 [tasks."dev:up"]
-description = "Start the local PLC and PDS (Docker)"
+description = "Start the local PLC, PDS and OAuth client-metadata host (Docker)"
+depends = ["dev:setup"]
 run = "docker compose -f dev/compose.yaml up -d --build --wait"
 
 [tasks."dev:down"]
@@ -58,6 +65,13 @@ run = "docker compose -f dev/compose.yaml down"
 description = "Run integration tests against the local PDS (needs dev:up)"
 env = { ATPROTO_VAULT_PDS_URL = "http://localhost:2583" }
 run = "vitest run packages/atproto"
+
+[tasks."test:e2e"]
+description = "Run the extension end to end in Chrome against the local PDS (needs dev:up)"
+depends = ["ext:build"]
+dir = "apps/browser-extension"
+env = { ATPROTO_VAULT_PDS_URL = "http://localhost:2583" }
+run = "node e2e/sign-in-create-unlock.ts"
 
 [tasks.check]
 description = "Run every check"

@@ -10,7 +10,8 @@ services:
     # Image 0.4.6000, which contains @atproto/pds 0.6.0. Pinned by digest because
     # image tags do not follow the @atproto/pds version.
     image: ghcr.io/bluesky-social/pds@sha256:56a265473c54e76aa69902f73a6ec6eb44d90b49a40526a725bcf69ec3e22f93
-    depends_on: [plc]
+    depends_on: [plc, client-meta]
+    volumes: ["./.local/certs/ca.pem:/certs/ca.pem:ro"]
     ports: ["127.0.0.1:2583:2583"]
     environment:
       PDS_DEV_MODE: "true"
@@ -32,4 +33,17 @@ services:
       PDS_MOD_SERVICE_DID: did:example:invalid
       PDS_CRAWLERS: ""
       PDS_SPACES_MIGRATION_JITTER_WINDOW_MS: "0"
+      # Trust the local dev CA, so the PDS can fetch the https client metadata.
+      NODE_EXTRA_CA_CERTS: /certs/ca.pem
     tmpfs: ["/pds"]
+  # Serves the OAuth client metadata at https://dev-client.vault.scrolls.org,
+  # a name that resolves only inside this Docker network.
+  client-meta:
+    image: node:24-slim
+    command: ["node", "/srv/server.mjs"]
+    volumes:
+      - ./client-meta:/srv:ro
+      - ./.local/certs:/certs:ro
+    networks:
+      default:
+        aliases: [dev-client.vault.scrolls.org]

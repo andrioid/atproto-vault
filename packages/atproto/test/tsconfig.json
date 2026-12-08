@@ -1,7 +1,7 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "types": ["node", "@atcute/atproto"]
+    "types": ["node"]
   },
   "include": [".", "../src"]
 }

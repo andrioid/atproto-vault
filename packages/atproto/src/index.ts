@@ -6,3 +6,6 @@
  */
 export type { PdsSession } from "./session.ts";
 export { PdsError, spacesKeyStoreRepository } from "./key-store.ts";
+export { createOAuth } from "./oauth.ts";
+export { OAUTH_SCOPE } from "./scope.ts";
+export type { OAuth, OAuthConfig, SessionStorage } from "./oauth.ts";

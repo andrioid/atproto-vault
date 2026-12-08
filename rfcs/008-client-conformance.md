@@ -33,7 +33,10 @@ Browser extension:
   extension's own ID, `sender.url` exactly matches an allowlist (the service
   worker and the unlock page), `sender.origin` is the extension's own origin,
   and a page sender has `frameId` 0. The `frameId` check matters because any
-  website can embed a web-accessible extension page in an iframe. The master
+  website can embed a web-accessible extension page in an iframe. Chromium
+  sets no `sender.origin` for the service worker, so the origin is checked
+  only when present; the exact URL match already pins the extension's
+  origin. The master
   password goes straight from the unlock page to the key holder and never
   passes through the service worker. `runtime.sendMessage` reaches every
   extension context, content scripts can reach the key holder directly, and

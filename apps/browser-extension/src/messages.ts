@@ -1,0 +1,136 @@
+/**
+ * Messages between the extension's contexts, and the sender checks from
+ * RFC 008. `runtime.sendMessage` reaches every extension context, so each
+ * message names its target and every listener checks the sender.
+ */
+
+/** What the popup shows. */
+export interface VaultStatus {
+  readonly did: string | undefined;
+  readonly signedIn: boolean;
+  /** Whether this device has the account's key store (cached locally). */
+  readonly hasAccount: boolean;
+  /** Whether the secret key is stored on this device (RFC 003). */
+  readonly hasSecretKey: boolean;
+  readonly unlocked: boolean;
+}
+
+export type KeyHolderRequest =
+  | { readonly target: "keyHolder"; readonly type: "status" }
+  | {
+      readonly target: "keyHolder";
+      readonly type: "beginSignIn";
+      readonly identifier: string;
+    }
+  | { readonly target: "keyHolder"; readonly type: "finishSignIn"; readonly redirectUrl: string }
+  | { readonly target: "keyHolder"; readonly type: "createAccount"; readonly password: string }
+  | {
+      readonly target: "keyHolder";
+      readonly type: "unlock";
+      readonly password: string;
+      readonly secretKey: string | undefined;
+    };
+
+export type BackgroundRequest =
+  | { readonly target: "background"; readonly type: "signIn"; readonly identifier: string }
+  | { readonly target: "background"; readonly type: "status" }
+  | { readonly target: "background"; readonly type: "lock" };
+
+export type Reply<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: string };
+
+/** The parts of a message's sender that the sender checks read. */
+export type SenderInfo = Readonly<
+  Pick<chrome.runtime.MessageSender, "id" | "origin" | "frameId" | "url">
+>;
+
+/**
+ * A `runtime.onMessage` listener. It returns `true` to keep `sendResponse`
+ * open for an asynchronous reply, as Chrome requires.
+ */
+export type MessageListener = (
+  message: unknown,
+  sender: SenderInfo,
+  sendResponse: (reply: Reply<unknown>) => void,
+) => boolean;
+
+/**
+ * Registers a `runtime.onMessage` listener. @types/chrome types listeners as
+ * returning void, but Chrome reads a returned `true` as "the reply comes
+ * asynchronously", so the listener is passed as Chrome's type here, once.
+ */
+export const addMessageListener = (listener: MessageListener): void => {
+  chrome.runtime.onMessage.addListener(
+    listener as Parameters<typeof chrome.runtime.onMessage.addListener>[0],
+  );
+};
+
+/** Message types the key holder accepts only from the service worker. */
+export const BACKGROUND_ONLY = new Set(["beginSignIn", "finishSignIn"]);
+
+/**
+ * Checks a sender against an exact allowlist of extension pages (RFC 008):
+ * own extension ID and origin, a listed URL, and top-level frame only, since
+ * any website can embed a web-accessible extension page in an iframe.
+ */
+export const isTrustedSender = (sender: SenderInfo, allowedPaths: readonly string[]): boolean =>
+  sender.id === chrome.runtime.id &&
+  // Chromium sets no origin for the service worker; the exact URL match
+  // below already pins the extension's own origin.
+  (sender.origin === undefined || sender.origin === new URL(chrome.runtime.getURL("")).origin) &&
+  (sender.frameId === undefined || sender.frameId === 0) &&
+  allowedPaths.some((path) => sender.url === chrome.runtime.getURL(path));
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+export const isKeyHolderRequest = (value: unknown): value is KeyHolderRequest =>
+  isObject(value) && value["target"] === "keyHolder" && typeof value["type"] === "string";
+
+export const isBackgroundRequest = (value: unknown): value is BackgroundRequest =>
+  isObject(value) && value["target"] === "background" && typeof value["type"] === "string";
+
+export const isReply = (value: unknown): value is Reply<unknown> =>
+  isObject(value) && "ok" in value;
+
+/** Unwraps a successful reply whose value `isValue` accepts. */
+export const replyValue = <T>(
+  reply: Reply<unknown>,
+  isValue: (value: unknown) => value is T,
+): T => {
+  if (!reply.ok) {
+    throw new Error(reply.error);
+  }
+  if (!isValue(reply.value)) {
+    throw new Error("Unexpected reply");
+  }
+  return reply.value;
+};
+
+// Reply values. Message passing drops undefined properties, so a missing
+// property reads as undefined.
+
+export const isVaultStatus = (value: unknown): value is VaultStatus =>
+  isObject(value) &&
+  (value["did"] === undefined || typeof value["did"] === "string") &&
+  typeof value["signedIn"] === "boolean" &&
+  typeof value["hasAccount"] === "boolean" &&
+  typeof value["hasSecretKey"] === "boolean" &&
+  typeof value["unlocked"] === "boolean";
+
+export const isString = (value: unknown): value is string => typeof value === "string";
+
+export const isUndefined = (value: unknown): value is undefined => value === undefined;
+
+export const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+/** Settles a handler's result into a reply, so errors reach the sender. */
+export const settle = async (pending: Promise<unknown>): Promise<Reply<unknown>> => {
+  try {
+    return { ok: true, value: await pending };
+  } catch (error) {
+    return { ok: false, error: errorMessage(error) };
+  }
+};

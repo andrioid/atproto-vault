@@ -38,19 +38,36 @@
         "allow": [
           {
             "from": "lib",
-            "name": ["Uint8Array", "RequestInit"]
+            "name": ["Uint8Array", "RequestInit", "IDBRequest", "SubmitEvent"]
+          },
+          {
+            "from": "package",
+            "name": ["Browser", "Page"],
+            "package": "puppeteer-core"
           },
           {
             "from": "package",
             "name": ["Client"],
             "package": "@atcute/client"
+          },
+          {
+            "from": "package",
+            "name": ["OAuthClient", "OAuthSession", "StoredSession", "StoredState"],
+            "package": "@atcute/oauth-node-client"
           }
         ],
         "treatMethodsAsReadonly": true
       }
     ]
   },
-  "ignorePatterns": ["**/dist/**", ".agents/**", ".claude/**", "spikes/**", "dev/plc/**"],
+  "ignorePatterns": [
+    "**/dist/**",
+    ".agents/**",
+    ".claude/**",
+    "spikes/**",
+    "dev/plc/**",
+    "dev/client-meta/**"
+  ],
   "overrides": [
     {
       "files": ["site/src/lib/remark-*.ts", "site/src/lib/rfcs-loader.ts"],

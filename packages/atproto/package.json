@@ -11,8 +11,10 @@
   "dependencies": {
     "@atcute/atproto": "^5.0.0",
     "@atcute/client": "^6.0.0",
+    "@atcute/identity-resolver": "^3.0.0",
     "@atcute/lexicons": "^3.0.0",
     "@atcute/multibase": "^1.2.5",
+    "@atcute/oauth-node-client": "^3.0.0",
     "@atproto-vault/core": "0.0.0",
     "@atproto-vault/lexicons": "0.0.0"
   },
