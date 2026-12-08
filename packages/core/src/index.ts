@@ -9,3 +9,9 @@
 
 /** Where a piece of client state may be stored (RFC 008). */
 export type StorageLocation = "memory" | "session" | "disk";
+
+export * from "./account.ts";
+export * from "./crypto.ts";
+export * from "./errors/account-exists-error.ts";
+export * from "./errors/unlock-error.ts";
+export * from "./errors/unsupported-suite-error.ts";

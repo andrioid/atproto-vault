@@ -33,6 +33,7 @@ description = "Type-check every package and app"
 run = [
   "tsc -p packages/core",
   "tsc -p packages/lexicons",
+  "tsc -p packages/crypto",
   "tsc -p packages/adapter-web",
   "tsc -p apps/browser-extension",
   "tsc -p apps/browser-extension/scripts",

@@ -9,5 +9,5 @@
     "declarationMap": false,
     "allowImportingTsExtensions": true
   },
-  "include": ["src"]
+  "include": ["src", "test"]
 }

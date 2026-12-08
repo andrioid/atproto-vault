@@ -226,6 +226,11 @@ Packages are split along the adapter boundary of §3.1 (ARC-02):
 
 - `packages/core` (`@atproto-vault/core`): the headless core. Pure protocol logic with no DOM,
   browser-extension or Node dependencies.
+- `packages/crypto` (`@atproto-vault/crypto`): the crypto suites behind the
+  core's `CryptoSuite` interface (RFC 002). The core has no crypto
+  dependencies of its own; apps inject the suites they support. Each suite is
+  identified by its suite ID, and the package becomes less experimental as
+  suites are reviewed.
 - `packages/lexicons` (`@atproto-vault/lexicons`): the Lexicon schemas (RFC 004) and types generated from
   them.
 - One adapter package per platform: `@atproto-vault/adapter-web` (IndexedDB,
@@ -240,6 +245,9 @@ flowchart LR
   cli["apps/cli"] --> core
   ext --> web["packages/adapter-web"]
   cli --> node["packages/adapter-node"]
+  ext --> crypto["packages/crypto"]
+  cli --> crypto
+  crypto -. implements .-> core
   web -. implements .-> core
   node -. implements .-> core
   core --> lex["packages/lexicons"]

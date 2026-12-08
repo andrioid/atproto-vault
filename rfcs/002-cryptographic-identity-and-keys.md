@@ -34,8 +34,30 @@ The key hierarchy (unlock material, key-store keys, user identity key pairs, per
   classical hybrid. Its identifier marks it as provisional. Data it protects is
   not guaranteed to stay readable once the final suite is chosen, and it must
   not protect real secrets (SEC-08, SEC-09).
+- The provisional suite's ID is `experimental-0`, implemented in
+  `@atproto-vault/crypto`. Unlock follows the shape of 1Password's two-secret
+  key derivation (2SKD), a published design, with Argon2id in place of
+  PBKDF2 (UNL-01):
+  - `passwordPart = Argon2id(NFKD(trim(password)), HKDF(salt, did))`, with
+    64 MiB, 3 passes and 4 lanes (RFC 9106's second recommended option).
+  - `secretPart = HKDF-SHA256(secretKey, did)`, from a 256-bit secret key.
+  - The unlock key is `passwordPart XOR secretPart`.
+  - The unlock key wraps a random key-store key, which seals the identity key
+    pairs (ML-KEM-1024 and ML-DSA-87). Both use AES-256-GCM with a fresh
+    random nonce and the suite ID, DID and purpose as associated data.
+  - The Argon2id parameters are fixed by the suite ID and not stored with the
+    key store, so a server cannot downgrade them.
+
+  These are experimental choices for cryptographers to review, not settled
+  ones.
 
 ## Open questions
+
+- `experimental-0` uses pure-JS `@noble` libraries everywhere, including
+  AES-GCM. Should the final suite use Web Crypto, with non-extractable keys,
+  where the platform offers it?
+- Argon2id takes about 0.5 s in Node at these parameters with pure JS. Is that
+  acceptable on low-end devices, or is WASM needed?
 
 - Which reviewed hybrid PQ encryption/message format? (ML-KEM alone is not authenticated encryption.)
 - Candidate baseline: AES-256-GCM, Argon2id, ML-KEM-1024, ML-DSA-87, platform CSPRNG. None of these are approved yet.

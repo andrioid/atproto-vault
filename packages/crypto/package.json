@@ -1,0 +1,17 @@
+{
+  "name": "@atproto-vault/crypto",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Cryptographic suites behind the core's CryptoSuite interface (RFC 002). Experimental: never use with real secrets.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@atproto-vault/core": "0.0.0",
+    "@noble/ciphers": "^2.4.0",
+    "@noble/hashes": "^2.5.0",
+    "@noble/post-quantum": "^0.7.1"
+  }
+}

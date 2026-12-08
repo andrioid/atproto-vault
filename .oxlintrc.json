@@ -31,7 +31,19 @@
     "typescript/no-unsafe-call": "error",
     "typescript/no-unsafe-member-access": "error",
     "typescript/no-unsafe-return": "error",
-    "typescript/no-unsafe-argument": "error"
+    "typescript/no-unsafe-argument": "error",
+    "typescript/prefer-readonly-parameter-types": [
+      "error",
+      {
+        "allow": [
+          {
+            "from": "lib",
+            "name": ["Uint8Array"]
+          }
+        ],
+        "treatMethodsAsReadonly": true
+      }
+    ]
   },
   "ignorePatterns": ["**/dist/**", ".agents/**", ".claude/**", "spikes/**"],
   "overrides": [
