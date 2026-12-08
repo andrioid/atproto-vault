@@ -30,22 +30,52 @@ Browser extension:
   offscreen document, so every listener must check the sender.
 - Only the service worker and the extension's unlock UI may message the key
   holder. The key holder accepts a message only if `sender.id` is the
-  extension's own ID, `sender.url` is the service worker or the unlock page,
-  and `sender.origin` is the extension's own origin. The master password goes
-  straight from the unlock page to the key holder and never passes through the
-  service worker. `runtime.sendMessage` reaches
-  every extension context, content scripts can reach the key holder directly,
-  and every listener must check the sender. (SEC-07)
+  extension's own ID, `sender.url` exactly matches an allowlist (the service
+  worker and the unlock page), `sender.origin` is the extension's own origin,
+  and a page sender has `frameId` 0. The `frameId` check matters because any
+  website can embed a web-accessible extension page in an iframe. The master
+  password goes straight from the unlock page to the key holder and never
+  passes through the service worker. `runtime.sendMessage` reaches every
+  extension context, content scripts can reach the key holder directly, and
+  every listener must check the sender. (SEC-07)
+- The browser-supplied sender is attached to each message where it enters the
+  extension, and handlers use only that sender. A frame's URL comes from the
+  browser (`webNavigation.getFrame`), never from the message. (SEC-07, BEX-01)
 - A page's origin is taken from `sender.origin`, never from the message body.
   Extension pages and content scripts are told apart by `sender.origin`, not
   by `sender.tab`. (BEX-01)
 - The extension's content security policy allows `'wasm-unsafe-eval'`, which
   WASM key derivation such as Argon2id needs. The offscreen document is created
   with the `WORKERS` reason, on the basis that key derivation runs in a Worker.
+  Chromium allows one offscreen document per extension, so the key holder also
+  handles clipboard access.
+- Secrets and key material are never written to `storage.local` or any other
+  disk-backed storage. Deleting from Chromium's `storage.local` does not erase
+  the data on disk. Every piece of extension state declares where it may be
+  stored (memory, session or disk), and key material is declared memory or
+  session only. (SEC-01, SEC-07)
 - A credential is offered for a page based on how its saved origin matches the
   page. Exact-origin matches are offered first. Matches on the same registrable
   domain (a subdomain, or the parent domain) are offered too, ranked below
-  exact matches. (BEX-01)
+  exact matches. Scheme and port must always match exactly. A credential saved
+  on `https` is never offered on `http`. (BEX-01)
+- Registrable domains come from a bundled, pinned copy of the Public Suffix
+  List with its private section included, so hosts such as `*.github.io` count
+  as separate sites. A maintained exclusion list keeps registrable-domain
+  matching off for hosts that serve user content under a shared domain. The
+  list is updated with releases. (BEX-01)
+- Every frame is matched on its own origin. A cross-origin iframe gets a
+  credential only if the iframe's origin matches it. Sandboxed and
+  opaque-origin frames are never filled. (BEX-01)
+- Just before filling, the extension re-checks that the target is in the
+  active tab of the focused window, and that the frame still holds the same
+  document (`documentId`) at the same URL. If anything changed, the fill is
+  dropped. (BEX-01, SEC-07)
+- In milestone 1 the extension injects no UI into pages. The user picks a
+  credential in the toolbar popup or uses a keyboard shortcut. Any later inline
+  UI must be an extension-origin iframe inside a closed shadow root, shown in
+  the top layer, closed when the page makes itself transparent (to defend
+  against clickjacking), and given only the data it displays. (SEC-07)
 - A credential is filled only when the user acts, by choosing a suggestion or
   using a shortcut. Nothing is filled when a page loads. Synthetic events
   (`isTrusted` false) never trigger a fill. (BEX-01, SEC-07)
@@ -93,10 +123,6 @@ Accepted risks (prototype):
 
 ## Open questions
 
-- How registrable domains are determined (Public Suffix List version and
-  updates), and whether domains that host user content are excluded.
-- Whether a credential saved on `https` is ever offered on `http`, or on a
-  different port.
 - Whether `storage.session` contents can reach disk through swap or crash
   dumps on Firefox. A clean close was tested; crashes and swap were not.
 - **Detecting screen lock.** Firefox's `idle` API never reports `locked`, so
