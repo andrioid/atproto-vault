@@ -12,6 +12,11 @@ Reader/editor/administrator roles, signed membership authorizations, key envelop
 
 ## Decisions
 
+- Members exchange public keys at invite time, for example through the shared
+  vault's Space or an invite link. Nothing in a public repository reveals that
+  a vault exists, who its members are, or that an account uses vaults
+  (PRV-03). Keys are verified out of band (SHR-05).
+
 - There is no administrator-configurable retention or purge.
 - New members can read only current revisions, never history from before they joined (SEC-10).
 

@@ -12,6 +12,12 @@ The key hierarchy (unlock material, key-store keys, user identity key pairs, per
 
 ## Decisions
 
+- The account key store (the user's identity keys, protected by the unlock
+  material) lives in its own private Space, separate from every vault's Space.
+- User public keys are never published in a public record. They are exchanged
+  when a user is invited to a shared vault, and verified out of band (SHR-05,
+  PRV-03). See RFC 006.
+
 - **No cryptographic algorithm or construction is settled.** Everything in
   this RFC, including the provisional suite, is for experimenting only.
   Choosing the final suite needs review by cryptographers, not only by the
@@ -34,7 +40,7 @@ The key hierarchy (unlock material, key-store keys, user identity key pairs, per
 - Which reviewed hybrid PQ encryption/message format? (ML-KEM alone is not authenticated encryption.)
 - Candidate baseline: AES-256-GCM, Argon2id, ML-KEM-1024, ML-DSA-87, platform CSPRNG. None of these are approved yet.
 - Library audit scope and browser compatibility (Web Crypto, WASM Argon2id, e.g. `@noble/post-quantum`, which is not an endorsement).
-- How are user public keys published and pinned?
+- How are user public keys pinned once exchanged?
 
 ## Research notes: age and SOPS
 

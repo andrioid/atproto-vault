@@ -213,6 +213,10 @@ structural metadata (e.g. how many revisions and key envelopes exist) and the
 DIDs involved. RFC 004 MUST document the exact leakage (PRV-01). Padding is
 deferred (PRV-02).
 
+Vaults MUST NOT be publicly discoverable. Nothing published in a public
+repository may reveal that a vault exists, who belongs to it, or that an
+account uses vaults (PRV-03).
+
 ## 6. Reference implementation
 
 The reference implementation is a monorepo (npm workspaces, Mise tasks):
