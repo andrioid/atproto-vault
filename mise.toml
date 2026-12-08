@@ -28,9 +28,24 @@ run = "oxfmt --check"
 description = "Check requirements.yaml format and ID coverage"
 run = "node .agents/skills/requirements-yaml/scripts/check.mjs requirements.yaml"
 
+[tasks.typecheck]
+description = "Type-check every package and app"
+run = [
+  "tsc -p packages/core",
+  "tsc -p packages/lexicons",
+  "tsc -p packages/adapter-web",
+  "tsc -p apps/browser-extension",
+  "tsc -p apps/browser-extension/scripts",
+]
+
+[tasks."ext:build"]
+description = "Build the browser extension into apps/browser-extension/dist"
+dir = "apps/browser-extension"
+run = "node scripts/build.ts"
+
 [tasks.check]
 description = "Run every check"
-depends = ["lint", "format:check", "test", "req:check", "site:build"]
+depends = ["lint", "format:check", "typecheck", "test", "req:check", "site:build", "ext:build"]
 
 [tasks."site:dev"]
 description = "Serve the RFC site locally with live reload"

@@ -1,0 +1,11 @@
+{
+  "name": "@atproto-vault/lexicons",
+  "version": "0.0.0",
+  "private": true,
+  "description": "org.scrolls.vault.* Lexicon schemas (RFC 004) and types generated from them.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

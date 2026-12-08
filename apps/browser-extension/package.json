@@ -1,0 +1,20 @@
+{
+  "name": "@atproto-vault/browser-extension",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reference browser extension for Chromium and Firefox (PLT-01).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.ts"
+  },
+  "dependencies": {
+    "@atproto-vault/adapter-web": "0.0.0",
+    "@atproto-vault/core": "0.0.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.28.2"
+  }
+}

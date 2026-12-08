@@ -1,0 +1,11 @@
+{
+  "name": "@atproto-vault/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Headless client core: all protocol logic, no DOM, extension or Node dependencies (ARC-02).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

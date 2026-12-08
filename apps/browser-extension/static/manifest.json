@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "atproto-vault (prototype)",
+  "version": "0.0.0",
+  "description": "Prototype password manager on ATProto. Do not use with real secrets.",
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["background.js"],
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "permissions": ["offscreen", "idle", "identity", "storage"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "vault-prototype@scrolls.org",
+      "strict_min_version": "128.0"
+    }
+  }
+}

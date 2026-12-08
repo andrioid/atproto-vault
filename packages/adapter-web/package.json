@@ -1,0 +1,14 @@
+{
+  "name": "@atproto-vault/adapter-web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Web platform adapters for the core: IndexedDB, Web Crypto, WebAuthn.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@atproto-vault/core": "0.0.0"
+  }
+}

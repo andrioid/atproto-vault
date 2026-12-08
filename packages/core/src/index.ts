@@ -1,0 +1,11 @@
+/**
+ * The headless client core (RFC 001 §6, ARC-02).
+ *
+ * Holds all protocol logic. It must not import DOM, browser-extension or Node
+ * APIs: this package compiles with `lib: ["ES2023"]` and no ambient types, so
+ * such imports fail the type check. Platform capabilities arrive through
+ * adapters (RFC 001 §3.1).
+ */
+
+/** Where a piece of client state may be stored (RFC 008). */
+export type StorageLocation = "memory" | "session" | "disk";
