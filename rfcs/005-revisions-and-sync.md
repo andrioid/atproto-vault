@@ -19,6 +19,12 @@ Revision-based storage, heads computed by clients, branching on concurrent edits
   head means a conflict for the user to resolve (SYN-03). This needs no
   compare-and-swap from the server.
 
+- **Milestone 1 defers conflict handling.** It assumes one device edits at a
+  time. Revisions still record their parents, so conflicts stay detectable
+  later. Until then, if a secret has more than one head, the client shows the
+  newest one and keeps the others in its history; it never deletes them.
+  SYN-03 is not met until conflict handling lands.
+
 - History retention follows one fixed, bounded rule defined by this RFC. It is not configurable (UX-01).
 - Deleting a secret also deletes its retained history (ITM-04). There is no separate purge action.
 

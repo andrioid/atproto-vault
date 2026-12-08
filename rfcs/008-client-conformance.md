@@ -91,6 +91,12 @@ First run (browser extension):
   finds one, it asks for the master password and secret key, or offers
   enrollment from another device (REC-02). New and returning users go through
   the same flow (UX-01).
+- Creating the account also creates the user's first personal vault, so a
+  new user lands in an empty vault, ready to add logins. There is no separate
+  "create vault" step on first run.
+- In milestone 1, users list, search, add and edit logins in the toolbar
+  popup. A full-page view may come later. The site's demo reuses the popup UI
+  and grows with it.
 
 ATProto session (browser extension):
 
