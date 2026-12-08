@@ -1,0 +1,14 @@
+{
+  "name": "spike-firefox-keys",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway spike: Firefox vault key holder candidates (RFC 008 open question). Not a workspace member.",
+  "scripts": {
+    "firefox": "npx @puppeteer/browsers install firefox@stable --path .browsers",
+    "verify": "node verify.mjs"
+  },
+  "devDependencies": {
+    "@puppeteer/browsers": "^2.0.0",
+    "puppeteer-core": "^24.0.0"
+  }
+}

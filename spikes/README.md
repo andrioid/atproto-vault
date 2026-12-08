@@ -14,6 +14,7 @@ them.
 | Spike | What it tests | Findings |
 |---|---|---|
 | `offscreen-keys/` | Chromium offscreen document as the vault key holder | RFC 008 |
+| `firefox-keys/` | Firefox key holder: background unload, keep-alive, `storage.session`, MV2 | RFC 008 |
 | `atproto-oauth/` | Local PLC and PDS, extension OAuth with atcute, Spaces | RFC 001 §10, RFC 005, RFC 008 |
 
 ## Re-running
@@ -25,6 +26,16 @@ cd spikes/offscreen-keys
 npm install --no-workspaces
 node verify.mjs                       # about 60 s
 SKIP_NATURAL_IDLE=1 node verify.mjs   # skips the 40 s idle wait
+```
+
+`firefox-keys/` downloads its own Firefox:
+
+```sh
+cd spikes/firefox-keys
+npm install --no-workspaces
+npx @puppeteer/browsers install firefox@stable --path .browsers
+node verify.mjs                       # about 2 min
+SKIP_NATURAL_IDLE=1 node verify.mjs   # skips the 30 s idle wait
 ```
 
 `atproto-oauth/` needs Docker and Google Chrome:

@@ -17,7 +17,17 @@ Browser extension:
 - On Chromium, decrypted keys are held only in an offscreen document. They
   never reach content scripts or page contexts. The service worker does not
   hold keys, because the browser can stop it at any time. (SEC-07, BEX-03)
-  The Firefox design is open (see below).
+- On Firefox, the unlocked vault key is a non-extractable `CryptoKey` held in
+  `storage.session`. Firefox keeps that storage in memory, never writes it to
+  disk and clears it when the browser closes. Content scripts cannot reach
+  it. The background script holds no state: it reads the key for each
+  request and may unload. Firefox has no offscreen API and unloads background
+  scripts after about 30 seconds idle, and nothing reliably keeps them alive.
+  Idle auto-lock removes the key from `storage.session` explicitly, because an
+  unloading background no longer locks anything. (SEC-07, BEX-03, PLT-01)
+- On Firefox, every extension page (popup or sidebar) can read
+  `storage.session`. That is a wider trusted area than Chromium's single
+  offscreen document, so every listener must check the sender.
 - Only the service worker and the extension's unlock UI may message the key
   holder. The key holder accepts a message only if `sender.id` is the
   extension's own ID, `sender.url` is the service worker or the unlock page,
@@ -60,7 +70,8 @@ ATProto session (browser extension):
   and collections, never public repository writes.
 - The service worker only starts the authorization flow
   (`identity.launchWebAuthFlow`, which the offscreen document cannot call).
-  The OAuth session, its DPoP key and its tokens live in the key holder.
+  The OAuth session, its DPoP key and its tokens live in the key holder on
+  Chromium and in the background script on Firefox.
 - The OAuth session is separate from the vault keys and is not protected by
   them. It works while the vault is locked, and it never unlocks anything
   (SEC-02). When it expires, the vault stays usable offline (SYN-01), and sync
@@ -86,13 +97,11 @@ Accepted risks (prototype):
   updates), and whether domains that host user content are excluded.
 - Whether a credential saved on `https` is ever offered on `http`, or on a
   different port.
-- **Firefox key lifetime.** Firefox Manifest V3 background scripts are not
-  persistent and unload after a short idle period, which would drop keys held
-  there. Which design keeps the vault unlocked on Firefox without weakening
-  SEC-07? Candidates: memory-only `storage.session`, keeping the background
-  alive, or unlocking again. This needs testing in Firefox. (PLT-01)
-- **Detecting screen lock.** Whether `chrome.idle` reports `locked` on every
-  desktop platform (not confirmed on Linux).
+- Whether `storage.session` contents can reach disk through swap or crash
+  dumps on Firefox. A clean close was tested; crashes and swap were not.
+- **Detecting screen lock.** Firefox's `idle` API never reports `locked`, so
+  Firefox relies on the idle period and browser close (RFC 003). Whether
+  Chromium reports `locked` on Linux is not confirmed.
 - Whether Chrome Web Store review accepts the `WORKERS` offscreen reason for a
   long-lived key holder. No published policy covers this.
 - How long a public client's ATProto OAuth session lasts. Reported to be at

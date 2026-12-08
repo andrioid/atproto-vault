@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "spike-firefox-keys",
+  "version": "0.0.1",
+  "description": "Throwaway spike (RFC 008 Firefox key lifetime). Dummy data and test-only crypto only.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "fxkeys@spike.test"
+    }
+  },
+  "permissions": [
+    "storage",
+    "idle"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "scripts": [
+      "bg.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "page.html"
+      ],
+      "matches": [
+        "http://127.0.0.1/*"
+      ]
+    }
+  ],
+  "sidebar_action": {
+    "default_panel": "page.html",
+    "default_title": "spike",
+    "open_at_install": false
+  }
+}
