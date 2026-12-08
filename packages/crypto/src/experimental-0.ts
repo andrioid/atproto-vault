@@ -27,8 +27,11 @@
  *   localKey = HKDF-SHA256(ikm = keyStoreKey, salt = did, info = SUITE/local)
  *
  * It does not depend on the password, so it survives a password change.
+ *
+ * The ML-KEM-1024 key pair is kept as its 64-byte seed, the private key form
+ * HPKE uses (draft-ietf-hpke-pq). Vault keys and revisions are in
+ * `experimental-0-vault.ts`.
  */
-import { gcm } from "@noble/ciphers/aes.js";
 import { argon2id } from "@noble/hashes/argon2.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
@@ -43,12 +46,19 @@ import {
   type UnlockedKeyStore,
   UnlockError,
 } from "@atproto-vault/core";
+import { SUITE_ID, open, seal } from "./experimental-0-base.ts";
+import {
+  generateVaultKey,
+  openRevision,
+  sealRevision,
+  unwrapVaultKey,
+  wrapVaultKey,
+} from "./experimental-0-vault.ts";
 
-export const SUITE_ID = "experimental-0";
+export { SUITE_ID, open, seal } from "./experimental-0-base.ts";
 
 const KEY_LENGTH = 32;
 const SALT_LENGTH = 16;
-const NONCE_LENGTH = 12;
 const SECRET_KEY_LENGTH = 32;
 const ARGON2ID = { t: 3, m: 64 * 1024, p: 4, dkLen: KEY_LENGTH } as const;
 
@@ -87,25 +97,8 @@ export const deriveUnlockKey = (
 const deriveLocalKey = (did: string, keyStoreKey: Uint8Array): Uint8Array =>
   hkdf(sha256, keyStoreKey, utf8ToBytes(did), label("local"), KEY_LENGTH);
 
-/** AES-256-GCM with a fresh random nonce, returned as nonce || ciphertext. */
-export const seal = (key: Uint8Array, plaintext: Uint8Array, aad: Uint8Array): Uint8Array => {
-  const nonce = randomBytes(NONCE_LENGTH);
-  return concatBytes(nonce, gcm(key, nonce, aad).encrypt(plaintext));
-};
-
-/** Reverses `seal`. Throws `UnlockError` if authentication fails. */
-export const open = (key: Uint8Array, sealed: Uint8Array, aad: Uint8Array): Uint8Array => {
-  if (sealed.length < NONCE_LENGTH) {
-    throw new UnlockError();
-  }
-  try {
-    return gcm(key, sealed.subarray(0, NONCE_LENGTH), aad).decrypt(sealed.subarray(NONCE_LENGTH));
-  } catch {
-    throw new UnlockError();
-  }
-};
-
-const KEM_SECRET_LENGTH = 3168;
+/** The ML-KEM-1024 decapsulation key is stored as its 64-byte seed (d || z). */
+const KEM_SEED_LENGTH = 64;
 const KEM_PUBLIC_LENGTH = 1568;
 const DSA_SECRET_LENGTH = 4896;
 const DSA_PUBLIC_LENGTH = 2592;
@@ -119,7 +112,7 @@ const encodeKeys = (keys: IdentityKeys): Uint8Array =>
   );
 
 const decodeKeys = (bytes: Uint8Array): IdentityKeys => {
-  const expected = KEM_SECRET_LENGTH + KEM_PUBLIC_LENGTH + DSA_SECRET_LENGTH + DSA_PUBLIC_LENGTH;
+  const expected = KEM_SEED_LENGTH + KEM_PUBLIC_LENGTH + DSA_SECRET_LENGTH + DSA_PUBLIC_LENGTH;
   if (bytes.length !== expected) {
     throw new UnlockError();
   }
@@ -130,7 +123,7 @@ const decodeKeys = (bytes: Uint8Array): IdentityKeys => {
     return part;
   };
   return {
-    encryption: { secretKey: take(KEM_SECRET_LENGTH), publicKey: take(KEM_PUBLIC_LENGTH) },
+    encryption: { secretKey: take(KEM_SEED_LENGTH), publicKey: take(KEM_PUBLIC_LENGTH) },
     signing: { secretKey: take(DSA_SECRET_LENGTH), publicKey: take(DSA_PUBLIC_LENGTH) },
   };
 };
@@ -151,10 +144,11 @@ export const experimental0: CryptoSuite = {
       const salt = randomBytes(SALT_LENGTH);
       const unlockKey = deriveUnlockKey(did, salt, unlock);
       const keyStoreKey = randomBytes(KEY_LENGTH);
-      const kem = ml_kem1024.keygen();
+      const kemSeed = randomBytes(KEM_SEED_LENGTH);
+      const kem = ml_kem1024.keygen(kemSeed);
       const dsa = ml_dsa87.keygen();
       const keys: IdentityKeys = {
-        encryption: { publicKey: kem.publicKey, secretKey: kem.secretKey },
+        encryption: { publicKey: kem.publicKey, secretKey: kemSeed },
         signing: { publicKey: dsa.publicKey, secretKey: dsa.secretKey },
       };
       const sealed: SealedKeyStore = {
@@ -183,4 +177,16 @@ export const experimental0: CryptoSuite = {
 
   openLocal: (localKey, did, purpose, sealed) =>
     asPromise(() => open(localKey, sealed, associatedData(did, `local/${purpose}`))),
+
+  generateVaultKey,
+
+  wrapVaultKey,
+
+  unwrapVaultKey,
+
+  sealRevision: (vaultKey, author, header, plaintext) =>
+    asPromise(() => sealRevision(vaultKey, author, header, plaintext)),
+
+  openRevision: (vaultKey, authorPublicKey, header, sealed) =>
+    asPromise(() => openRevision(vaultKey, authorPublicKey, header, sealed)),
 };

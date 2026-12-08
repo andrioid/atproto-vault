@@ -117,7 +117,8 @@ ATProto session (browser extension):
   caches the key store itself (ciphertext) locally, so unlocking doesn't need
   the PDS. Sync runs only while the vault is unlocked. OAuth sign-in is needed
   on a device's first use and when the session expires; until then the vault
-  stays usable offline (SYN-01).
+  stays usable offline (SYN-01). In milestone 1, only unlocking works offline:
+  logins are read from the PDS, and caching them locally comes later.
 - The secret key is stored on the enrolled device (RFC 003), so after the
   first unlock a device asks only for the master password.
 - The reference implementation uses atcute (`@atcute/*`) as its ATProto

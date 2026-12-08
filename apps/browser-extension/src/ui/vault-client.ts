@@ -3,6 +3,10 @@
  * (messages to the key holder) or the site's demo (in-page, simulated PDS).
  */
 
+import type { Login, LoginEntry, LoginParent } from "@atproto-vault/core";
+
+export type { Login, LoginEntry, LoginParent } from "@atproto-vault/core";
+
 /** What the UI shows. */
 export interface VaultStatus {
   readonly did: string | undefined;
@@ -22,4 +26,8 @@ export interface VaultClient {
   /** `secretKey` is undefined when the device already stores it. */
   readonly unlock: (password: string, secretKey: string | undefined) => Promise<VaultStatus>;
   readonly lock: () => Promise<void>;
+  /** The personal vault's logins. Needs the PDS (offline use comes later). */
+  readonly listLogins: () => Promise<readonly LoginEntry[]>;
+  /** Adds a login, or edits one when `parent` names it (ITM-01). */
+  readonly saveLogin: (login: Login, parent: LoginParent | undefined) => Promise<LoginEntry>;
 }

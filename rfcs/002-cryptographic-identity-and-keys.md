@@ -50,11 +50,30 @@ The key hierarchy (unlock material, key-store keys, user identity key pairs, per
   - Data a device keeps locally (such as the encrypted OAuth session) is
     sealed with a local key, `HKDF-SHA256(keyStoreKey, did)`. It doesn't
     depend on the password, so it survives a password change.
+  - The ML-KEM-1024 key pair is stored as its 64-byte seed (d‖z), the
+    private-key form that HPKE uses.
+  - A vault key (256 bits, random) is encrypted to each member with HPKE
+    (RFC 9180) in base mode through hpke-js: ML-KEM-1024 as the KEM,
+    HKDF-SHA384 and AES-256-GCM. `info` names the suite and purpose; the
+    associated data binds the vault and the recipient's DID.
+  - A revision's content is sealed under the vault key with AES-256-GCM,
+    with the revision's visible fields as associated data. The author signs
+    the visible fields and ciphertext with ML-DSA-87, with the suite and
+    purpose as the FIPS 204 context string. The revision ID is SHA-256 over
+    the signed message and signature. Fields are length-prefixed so that no
+    two headers encode the same.
 
   These are experimental choices for cryptographers to review, not settled
   ones.
 
 ## Open questions
+
+- hpke-js's ML-KEM comes from the `mlkem` package, while the identity keys
+  are generated with `@noble/post-quantum`. A test checks that both derive
+  the same public key from a seed. Should one ML-KEM implementation be used
+  everywhere?
+- hpke-js falls back to `import("node:crypto")` where Web Crypto is missing,
+  so the extension bundle contains that import. Browsers never reach it.
 
 - `experimental-0` uses pure-JS `@noble` libraries everywhere, including
   AES-GCM. Should the final suite use Web Crypto, with non-extractable keys,

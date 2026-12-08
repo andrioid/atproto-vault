@@ -20,3 +20,12 @@ export const KEY_STORE_COLLECTION = "org.scrolls.vault.keyStore";
 
 /** Record key of the account key store. */
 export const KEY_STORE_RKEY = "self";
+
+/** Space type of a vault (RFC 004). Space keys are random. */
+export const VAULT_SPACE_TYPE = "org.scrolls.vault.vault";
+
+/** Record collection of vault key envelopes, keyed by the recipient's DID. */
+export const KEY_ENVELOPE_COLLECTION = "org.scrolls.vault.keyEnvelope";
+
+/** Record collection of revisions, keyed by revision ID. */
+export const REVISION_COLLECTION = "org.scrolls.vault.revision";

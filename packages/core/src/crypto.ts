@@ -43,6 +43,41 @@ export interface SealedKeyStore {
   readonly sealedKeys: Uint8Array;
 }
 
+/** What a vault key envelope is bound to (RFC 006). */
+export interface EnvelopeContext {
+  /** The vault's Space reference. */
+  readonly vault: string;
+  /** DID of the member who can open the envelope. */
+  readonly recipient: string;
+}
+
+/**
+ * The visible fields of a revision (RFC 005). Its encryption and signature
+ * bind all of them.
+ */
+export interface RevisionHeader {
+  /** The vault's Space reference. */
+  readonly vault: string;
+  /** Opaque, random ID of the secret this revision belongs to. */
+  readonly secret: string;
+  /** IDs of the revisions this one replaces; empty for a new secret. */
+  readonly parents: readonly string[];
+  /** DID of the member who wrote it. */
+  readonly author: string;
+}
+
+/** A revision's encrypted and signed content. */
+export interface SealedRevision {
+  readonly suite: string;
+  /**
+   * Content address, computed by the suite from everything else in the
+   * revision. It names the record, so a server can't relabel one.
+   */
+  readonly id: string;
+  readonly ciphertext: Uint8Array;
+  readonly signature: Uint8Array;
+}
+
 export interface CryptoSuite {
   /** Explicit suite identifier carried by every object it produces (CNF-03). */
   readonly id: string;
@@ -75,5 +110,39 @@ export interface CryptoSuite {
     did: string,
     purpose: string,
     sealed: Uint8Array,
+  ) => Promise<Uint8Array>;
+  /** Generates a random vault key. */
+  readonly generateVaultKey: () => Uint8Array;
+  /** Encrypts a vault key to a member's encryption public key (RFC 006). */
+  readonly wrapVaultKey: (
+    recipientPublicKey: Uint8Array,
+    context: EnvelopeContext,
+    vaultKey: Uint8Array,
+  ) => Promise<Uint8Array>;
+  /**
+   * Opens an envelope with the recipient's encryption key pair. Rejects with
+   * `IntegrityError` if it fails authentication or names another context.
+   */
+  readonly unwrapVaultKey: (
+    recipient: KeyPair,
+    context: EnvelopeContext,
+    envelope: Uint8Array,
+  ) => Promise<Uint8Array>;
+  /** Encrypts a revision's content under the vault key and signs it. */
+  readonly sealRevision: (
+    vaultKey: Uint8Array,
+    author: KeyPair,
+    header: RevisionHeader,
+    plaintext: Uint8Array,
+  ) => Promise<SealedRevision>;
+  /**
+   * Checks a revision's ID and its author's signature, then decrypts it.
+   * Rejects with `IntegrityError` if any check fails.
+   */
+  readonly openRevision: (
+    vaultKey: Uint8Array,
+    authorPublicKey: Uint8Array,
+    header: RevisionHeader,
+    sealed: SealedRevision,
   ) => Promise<Uint8Array>;
 }

@@ -1,0 +1,28 @@
+{
+  "lexicon": 1,
+  "id": "org.scrolls.vault.keyEnvelope",
+  "description": "EXPERIMENTAL (RFC 004, RFC 006). A vault key, encrypted to one member's encryption public key. Stored in the vault's Space (space type org.scrolls.vault.vault) under the member's DID.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["suite", "recipient", "envelope"],
+        "properties": {
+          "suite": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Crypto suite ID that produced this envelope (CNF-03)."
+          },
+          "recipient": {
+            "type": "string",
+            "format": "did",
+            "description": "The member who can open the envelope. Also the record key."
+          },
+          "envelope": { "type": "bytes", "maxLength": 8192 }
+        }
+      }
+    }
+  }
+}

@@ -13,24 +13,11 @@ import {
 } from "@atproto-vault/lexicons";
 import { decodeBytes, encodeBytes } from "./bytes.ts";
 import type { PdsSession } from "./session.ts";
+import { type Did, PdsError, errorName, isDid } from "./xrpc.ts";
 
-/** Raised when the PDS returns something this client can't use. */
-export class PdsError extends Error {
-  public constructor(message: string) {
-    super(message);
-    this.name = "PdsError";
-  }
-}
+export { PdsError } from "./xrpc.ts";
 
-type Did = `did:${string}:${string}`;
 type SpaceRef = `at:space/${Did}/${typeof ACCOUNT_SPACE_TYPE}/${typeof ACCOUNT_SPACE_KEY}`;
-
-const isDid = (did: string): did is Did => /^did:[a-z]+:[\w.%:-]+$/u.test(did);
-
-const errorName = (data: unknown): string | undefined =>
-  typeof data === "object" && data !== null && "error" in data && typeof data.error === "string"
-    ? data.error
-    : undefined;
 
 const parseKeyStore = (value: unknown): SealedKeyStore => {
   if (

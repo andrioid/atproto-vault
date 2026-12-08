@@ -5,6 +5,8 @@
 import {
   type BackgroundRequest,
   type KeyHolderRequest,
+  isLoginEntries,
+  isLoginEntry,
   isReply,
   isString,
   isUndefined,
@@ -32,6 +34,9 @@ const client: VaultClient = {
   unlock: (password, secretKey) =>
     send({ target: "keyHolder", type: "unlock", password, secretKey }, isVaultStatus),
   lock: () => send({ target: "background", type: "lock" }, isUndefined),
+  listLogins: () => send({ target: "keyHolder", type: "listLogins" }, isLoginEntries),
+  saveLogin: (login, parent) =>
+    send({ target: "keyHolder", type: "saveLogin", login, parent }, isLoginEntry),
 };
 
 const root = document.querySelector<HTMLElement>("#app");

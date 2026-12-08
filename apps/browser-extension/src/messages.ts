@@ -1,4 +1,4 @@
-import type { VaultStatus } from "./ui/vault-client.ts";
+import type { Login, LoginEntry, LoginParent, VaultStatus } from "./ui/vault-client.ts";
 
 export type { VaultStatus } from "./ui/vault-client.ts";
 
@@ -22,6 +22,13 @@ export type KeyHolderRequest =
       readonly type: "unlock";
       readonly password: string;
       readonly secretKey: string | undefined;
+    }
+  | { readonly target: "keyHolder"; readonly type: "listLogins" }
+  | {
+      readonly target: "keyHolder";
+      readonly type: "saveLogin";
+      readonly login: Login;
+      readonly parent: LoginParent | undefined;
     };
 
 export type BackgroundRequest =
@@ -111,6 +118,29 @@ export const isVaultStatus = (value: unknown): value is VaultStatus =>
   typeof value["hasAccount"] === "boolean" &&
   typeof value["hasSecretKey"] === "boolean" &&
   typeof value["unlocked"] === "boolean";
+
+const isStrings = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
+export const isLogin = (value: unknown): value is Login =>
+  isObject(value) &&
+  typeof value["title"] === "string" &&
+  typeof value["username"] === "string" &&
+  typeof value["password"] === "string" &&
+  isStrings(value["urls"]) &&
+  typeof value["notes"] === "string";
+
+export const isLoginParent = (value: unknown): value is LoginParent =>
+  isObject(value) && typeof value["secret"] === "string" && typeof value["revision"] === "string";
+
+export const isLoginEntry = (value: unknown): value is LoginEntry =>
+  isObject(value) &&
+  isLoginParent(value) &&
+  typeof value["updatedAt"] === "string" &&
+  isLogin(value["login"]);
+
+export const isLoginEntries = (value: unknown): value is readonly LoginEntry[] =>
+  Array.isArray(value) && value.every((item) => isLoginEntry(item));
 
 export const isString = (value: unknown): value is string => typeof value === "string";
 

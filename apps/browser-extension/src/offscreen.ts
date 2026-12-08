@@ -4,17 +4,28 @@
  * the vault. Firefox has no offscreen API; its design (storage.session) is
  * not built yet.
  */
+import { randomBytes } from "@atproto-vault/adapter-web";
 import {
   type AccountDeps,
+  type OpenVault,
   type UnlockedAccount,
+  type VaultDeps,
   cachedKeyStoreRepository,
   createAccount,
   formatSecretKey,
+  listLogins,
+  openPersonalVault,
   parseSecretKey,
+  saveLogin,
   unlockAccount,
 } from "@atproto-vault/core";
 import { experimental0 } from "@atproto-vault/crypto";
-import { type PdsSession, createOAuth, spacesKeyStoreRepository } from "@atproto-vault/atproto";
+import {
+  type PdsSession,
+  createOAuth,
+  spacesKeyStoreRepository,
+  spacesVaultRepository,
+} from "@atproto-vault/atproto";
 import { config } from "./config.ts";
 import {
   BACKGROUND_ONLY,
@@ -23,6 +34,8 @@ import {
   type VaultStatus,
   addMessageListener,
   isKeyHolderRequest,
+  isLogin,
+  isLoginParent,
   isTrustedSender,
   settle,
 } from "./messages.ts";
@@ -44,8 +57,9 @@ interface State {
   did: string | undefined;
   pds: PdsSession | undefined;
   account: UnlockedAccount | undefined;
+  vault: OpenVault | undefined;
 }
-const state: State = { did: undefined, pds: undefined, account: undefined };
+const state: State = { did: undefined, pds: undefined, account: undefined, vault: undefined };
 
 const deps = (): AccountDeps => ({
   suites: [experimental0],
@@ -54,6 +68,26 @@ const deps = (): AccountDeps => ({
     state.pds === undefined ? undefined : spacesKeyStoreRepository(state.pds),
   ),
 });
+
+const vaultDeps = (pds: PdsSession): VaultDeps => ({
+  suites: [experimental0],
+  vaults: spacesVaultRepository(pds),
+  randomBytes,
+});
+
+/** Opens the personal vault, creating it on first use (RFC 008). */
+const openVault = async (): Promise<{ deps: VaultDeps; vault: OpenVault }> => {
+  const { pds, account } = state;
+  if (account === undefined) {
+    throw new Error("Unlock first");
+  }
+  if (pds === undefined) {
+    throw new Error("Offline: connect to your PDS to see your logins");
+  }
+  const repository = vaultDeps(pds);
+  state.vault ??= await openPersonalVault(repository, pds.did, account);
+  return { deps: repository, vault: state.vault };
+};
 
 const currentDid = async (): Promise<string | undefined> => {
   state.did ??= await lastDid.get();
@@ -110,6 +144,8 @@ const handlers = {
     const created = await createAccount(deps(), did, request.password);
     await secretKeys.set(did, created.secretKey);
     await onUnlocked(did, { unlocked: created.unlocked, suite: created.suite });
+    // The first vault comes with the account (RFC 008).
+    await openVault();
     return formatSecretKey(created.secretKey);
   },
 
@@ -126,6 +162,22 @@ const handlers = {
     await secretKeys.set(did, secretKey);
     await onUnlocked(did, account);
     return status();
+  },
+
+  listLogins: async () => {
+    const { deps: opened, vault } = await openVault();
+    return listLogins(opened, vault);
+  },
+
+  saveLogin: async (request: Extract<KeyHolderRequest, { type: "saveLogin" }>) => {
+    if (
+      !isLogin(request.login) ||
+      !(request.parent === undefined || isLoginParent(request.parent))
+    ) {
+      throw new Error("Malformed login");
+    }
+    const { deps: opened, vault } = await openVault();
+    return saveLogin(opened, vault, request.login, request.parent);
   },
 };
 
@@ -145,6 +197,12 @@ const handle = (request: KeyHolderRequest): Promise<unknown> => {
     }
     case "unlock": {
       return handlers.unlock(request);
+    }
+    case "listLogins": {
+      return handlers.listLogins();
+    }
+    case "saveLogin": {
+      return handlers.saveLogin(request);
     }
     default: {
       // `isKeyHolderRequest` checks only that `type` is a string.

@@ -2,6 +2,8 @@
  * The vault UI: sign-in, account creation and unlock (RFC 008). Used by the
  * extension popup and by the site's interactive demo.
  */
+import { element, nextFrame } from "./dom.ts";
+import { LoginsView } from "./logins-view.ts";
 import type { VaultClient, VaultStatus } from "./vault-client.ts";
 
 export type { VaultClient, VaultStatus } from "./vault-client.ts";
@@ -14,18 +16,7 @@ interface Field {
 
 type Values = ReadonlyMap<string, string>;
 
-const element = <K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  properties: Partial<HTMLElementTagNameMap[K]> = {},
-): HTMLElementTagNameMap[K] => Object.assign(document.createElement(tag), properties);
-
 const value = (values: Values, name: string): string => values.get(name) ?? "";
-
-/** Lets the browser paint before synchronous key derivation starts. */
-const nextFrame = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 30);
-  });
 
 const readValues = (form: HTMLFormElement, fields: readonly Field[]): Values => {
   const data = new FormData(form);
@@ -139,18 +130,21 @@ class VaultUi {
   };
 
   readonly #unlockedView = (status: VaultStatus): Node => {
-    const lockButton = element("button", { textContent: "Lock" });
+    const lockButton = element("button", { type: "button", textContent: "Lock" });
     lockButton.addEventListener("click", () => {
       this.#client.lock().then(this.refresh).catch(this.showError);
     });
+    const slot = element("div");
+    new LoginsView(slot, this.#client, this.showError).showList().catch(this.showError);
     const container = element("div");
     container.append(
-      element("p", { textContent: `Unlocked: ${status.did ?? ""}` }),
       element("p", {
+        className: "status",
         textContent: status.signedIn
-          ? "Connected to your PDS."
-          : "Offline: not connected to your PDS.",
+          ? `Unlocked: ${status.did ?? ""}. Connected to your PDS.`
+          : `Unlocked: ${status.did ?? ""}. Offline: not connected to your PDS.`,
       }),
+      slot,
       lockButton,
     );
     return container;

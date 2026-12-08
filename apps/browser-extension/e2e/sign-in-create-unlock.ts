@@ -1,7 +1,7 @@
 // End-to-end check in Chrome against the local PDS:
 //   mise run dev:up && mise run test:e2e
-// Signs in with OAuth, creates a vault, locks, and unlocks with the stored
-// secret key (UNL-01, BEX-03, SEC-07).
+// Signs in with OAuth, creates a vault, adds and edits a login, locks, and
+// unlocks with the stored secret key (UNL-01, BEX-03, SEC-07, VLT-01, ITM-01).
 import { fileURLToPath } from "node:url";
 import { type Browser, type Page, launch } from "puppeteer-core";
 
@@ -163,15 +163,56 @@ const createVault = async (browser: Browser, extensionId: string): Promise<Page>
   await popup.click("button");
   await waitForText(popup, "Unlocked");
   await waitForText(popup, "Connected to your PDS");
+  await waitForText(popup, "No logins yet.");
   return popup;
 };
 
+const login = { title: "Example login", username: "alice", password: "s3cret-e2e" };
+
+/** 3. Add a login to the vault that came with the account (VLT-01, ITM-01). */
+const addLogin = async (popup: Page): Promise<void> => {
+  await popup.click("button::-p-text(Add login)");
+  await popup.waitForSelector("form.editor");
+  await popup.type("input[name=title]", login.title);
+  await popup.type("input[name=username]", login.username);
+  await popup.type("input[name=password]", login.password);
+  await popup.type("textarea[name=urls]", "https://example.com/login");
+  await popup.click("button[type=submit]");
+  await waitForText(popup, login.title);
+  log("login added");
+};
+
+/** 5. Edit the login; the list shows one entry with the new password (ITM-01). */
+const editLogin = async (popup: Page): Promise<void> => {
+  await waitForText(popup, login.title);
+  await popup.click("button.login");
+  await popup.waitForSelector("form.editor");
+  const shown = await popup.$eval("input[name=password]", (input) => input.value);
+  if (shown !== login.password) {
+    throw new Error("The saved password didn't come back after unlocking");
+  }
+  await popup.$eval("input[name=password]", (input) => {
+    input.value = "";
+  });
+  await popup.type("input[name=password]", "edited-password");
+  await popup.click("button[type=submit]");
+  await waitForText(popup, login.title);
+  const count = (await popup.$$("button.login")).length;
+  await popup.click("button.login");
+  await popup.waitForSelector("form.editor");
+  const edited = await popup.$eval("input[name=password]", (input) => input.value);
+  if (count !== 1 || edited !== "edited-password") {
+    throw new Error(`Expected one edited login, got ${count} with "${edited}"`);
+  }
+  log("login edited");
+};
+
 /**
- * 3. Lock, then unlock with only the password: the secret key is stored on
+ * 4. Lock, then unlock with only the password: the secret key is stored on
  *    this device. A wrong password fails first.
  */
 const lockAndUnlock = async (popup: Page): Promise<void> => {
-  await popup.click("button");
+  await popup.click("button::-p-text(Lock)");
   await popup.waitForSelector("input[name=password]");
   const fields = await popup.evaluate(() => {
     const names: string[] = [];
@@ -197,7 +238,7 @@ const lockAndUnlock = async (popup: Page): Promise<void> => {
   log(`final popup: ${await popup.evaluate(() => document.body.innerText)}`);
 };
 
-/** 4. On disk, the OAuth session is ciphertext only (RFC 008). */
+/** 6. On disk, the OAuth session is ciphertext only (RFC 008). */
 const checkSessionSealed = async (popup: Page): Promise<void> => {
   const stored = await popup.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -232,7 +273,9 @@ const run = async (browser: Browser, handle: string): Promise<void> => {
   const extensionId = await browser.installExtension(extensionDir);
   await signIn(browser, extensionId, handle);
   const popup = await createVault(browser, extensionId);
+  await addLogin(popup);
   await lockAndUnlock(popup);
+  await editLogin(popup);
   await checkSessionSealed(popup);
 };
 

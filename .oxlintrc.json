@@ -44,7 +44,9 @@
               "IDBRequest",
               "SubmitEvent",
               "HTMLElement",
-              "HTMLFormElement"
+              "HTMLFormElement",
+              "HTMLInputElement",
+              "HTMLTextAreaElement"
             ]
           },
           {
