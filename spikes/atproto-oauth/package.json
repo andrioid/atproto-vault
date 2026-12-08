@@ -1,0 +1,29 @@
+{
+  "name": "spike-atproto-oauth",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway spike: ATProto OAuth + Spaces from an MV3 extension against a local PDS. Not a workspace member.",
+  "scripts": {
+    "stack:up": "docker compose up -d --build",
+    "stack:down": "docker compose down",
+    "smoke": "node spaces-smoke.mjs",
+    "build": "node build.mjs",
+    "e2e": "node e2e.mjs"
+  },
+  "dependencies": {
+    "@atcute/atproto": "5.0.0",
+    "@atcute/client": "6.0.0",
+    "@atcute/identity-resolver": "3.0.0",
+    "@atcute/lexicons": "3.0.0",
+    "@atcute/oauth-browser-client": "6.0.0",
+    "@atcute/oauth-node-client": "^3.0.0"
+  },
+  "devDependencies": {
+    "@atcute/lex-cli": "3.4.0",
+    "@atproto/api": "^0.33.1",
+    "@atproto/lex-client": "^0.7.2",
+    "@atproto/oauth-client-browser": "^0.5.21",
+    "esbuild": "^0.25.0",
+    "puppeteer-core": "^24.0.0"
+  }
+}

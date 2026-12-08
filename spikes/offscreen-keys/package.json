@@ -1,0 +1,12 @@
+{
+  "name": "spike-offscreen-keys",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway spike: MV3 offscreen document as key holder (RFC 008). Not a workspace member.",
+  "scripts": {
+    "verify": "node verify.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}

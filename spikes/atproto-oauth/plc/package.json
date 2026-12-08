@@ -1,0 +1,10 @@
+{
+  "name": "spike-local-plc",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@did-plc/lib": "0.0.1",
+    "@did-plc/server": "0.0.1",
+    "express": "^4.18.2"
+  }
+}

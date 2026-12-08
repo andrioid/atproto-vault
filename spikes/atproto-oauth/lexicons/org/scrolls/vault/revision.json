@@ -1,0 +1,20 @@
+{
+  "lexicon": 1,
+  "id": "org.scrolls.vault.revision",
+  "description": "SPIKE ONLY: placeholder shape, not the RFC 004 format.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["ciphertext", "createdAt"],
+        "properties": {
+          "ciphertext": { "type": "string", "maxLength": 100000 },
+          "parents": { "type": "array", "items": { "type": "string", "format": "cid" } },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

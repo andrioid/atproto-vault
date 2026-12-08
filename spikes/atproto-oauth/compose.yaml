@@ -1,0 +1,49 @@
+# Throwaway local ATProto stack: in-memory PLC + reference PDS (0.6.x, has Spaces).
+# Nothing here talks to public infrastructure.
+name: atproto-oauth-spike
+services:
+  plc:
+    build: ./plc
+    ports: ["127.0.0.1:2582:2582"]
+  pds:
+    image: ghcr.io/bluesky-social/pds:latest   # 0.6.0 at time of writing
+    depends_on: [plc, client-meta]
+    volumes: ["./.local/certs/ca.pem:/certs/ca.pem:ro"]
+    ports: ["127.0.0.1:2583:2583"]
+    environment:
+      PDS_DEV_MODE: "true"
+      PDS_HOSTNAME: localhost
+      PDS_PORT: "2583"
+      PDS_DID_PLC_URL: http://plc:2582
+      PDS_DATA_DIRECTORY: /pds
+      PDS_BLOBSTORE_DISK_LOCATION: /pds/blobs
+      PDS_SERVICE_HANDLE_DOMAINS: .test
+      PDS_INVITE_REQUIRED: "false"
+      PDS_DISABLE_SSRF_PROTECTION: "true"
+      PDS_RATE_LIMITS_ENABLED: "false"
+      # Throwaway dev-only values. Not secrets.
+      PDS_ADMIN_PASSWORD: admin-pass
+      PDS_JWT_SECRET: jwt-secret-dev-only
+      PDS_PLC_ROTATION_KEY_K256_PRIVATE_KEY_HEX: 9d6c4e0f6b1f2a3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4
+      PDS_BSKY_APP_VIEW_URL: https://appview.invalid
+      PDS_BSKY_APP_VIEW_DID: did:example:invalid
+      PDS_MOD_SERVICE_URL: https://moderator.invalid
+      PDS_MOD_SERVICE_DID: did:example:invalid
+      PDS_CRAWLERS: ""
+      PDS_SPACES_MIGRATION_JITTER_WINDOW_MS: "0"
+      LOG_ENABLED: "true"
+      # Trust the throwaway local CA so the PDS can fetch the https client_id.
+      NODE_EXTRA_CA_CERTS: /certs/ca.pem
+    tmpfs: ["/pds"]
+  # Hosts the OAuth client metadata at https://spike-client.vault.scrolls.org (Docker network alias only;
+  # never resolved publicly).
+  # Discoverable client_ids must be https; the PDS fetches this document.
+  client-meta:
+    image: node:24-slim
+    command: ["node", "/srv/server.mjs"]
+    volumes:
+      - ./client-meta:/srv:ro
+      - ./.local/certs:/certs:ro
+    networks:
+      default:
+        aliases: [spike-client.vault.scrolls.org]
