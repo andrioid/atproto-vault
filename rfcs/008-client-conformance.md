@@ -40,6 +40,15 @@ Browser extension:
   using a shortcut. Nothing is filled when a page loads. Synthetic events
   (`isTrusted` false) never trigger a fill. (BEX-01, SEC-07)
 
+First run (browser extension):
+
+- Setup starts with ATProto sign-in. The extension then looks on the user's
+  PDS for an existing account key store. If it finds none, it creates the
+  master password and secret key and shows the offline backup (REC-01). If it
+  finds one, it asks for the master password and secret key, or offers
+  enrollment from another device (REC-02). New and returning users go through
+  the same flow (UX-01).
+
 ATProto session (browser extension):
 
 - The extension is a public OAuth client. Its client metadata is hosted under

@@ -13,7 +13,7 @@ Standard mode (master password + 256-bit software secret key), hardware mode (ma
 ## Decisions
 
 - Auto-lock follows one fixed rule with no settings (BEX-03, UX-01). An
-  unlocked client locks after a fixed idle period, immediately when the
+  unlocked client locks after 15 minutes idle, immediately when the
   operating system's screen locks, and when the browser closes.
 - Where a platform doesn't report screen lock, auto-lock relies on the idle
   period and browser close alone. The idle period is the same everywhere.
@@ -25,7 +25,7 @@ Standard mode (master password + 256-bit software secret key), hardware mode (ma
 
 ## Open questions
 
-- The length of the fixed idle period, and what counts as activity.
+- What counts as activity for the idle period.
 - The equivalent auto-lock rule for the CLI (CLI-03), which has no screen-lock
   or browser-close signal of its own.
 
