@@ -99,7 +99,7 @@ non_functional:
     SEC-09: an independent cryptographic and application security review precedes any recommendation for real-world use; so that users do not rely on unreviewed security.
   privacy:
     PRV-01: the metadata still visible to a PDS is documented; so that users understand what remains observable.
-    PRV-03: vaults are never publicly discoverable, and only their members and hosting PDS can learn that a vault exists or who belongs to it; so that [?] keeping a vault reveals nothing publicly about a user's accounts or teams.
+    PRV-03: vaults are never publicly discoverable, and only their members and hosting PDS can learn that a vault exists or who belongs to it; so that keeping a vault reveals nothing publicly about a user's accounts or teams.
   architecture:
     ARC-01: ordinary operation needs no service beyond the user's own PDS; so that the system works without a proprietary backend.
     ARC-02: the client core runs headless with platform specifics injected; so that browser, CLI and native clients share one implementation.
