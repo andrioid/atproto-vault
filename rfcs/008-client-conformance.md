@@ -18,9 +18,12 @@ Browser extension:
   never reach content scripts or page contexts. The service worker does not
   hold keys, because the browser can stop it at any time. (SEC-07, BEX-03)
   The Firefox design is open (see below).
-- Only the service worker may message the key holder. The key holder accepts
-  a message only if `sender.id` is the extension's own ID, `sender.url` is the
-  service worker, and `sender.tab` is absent. `runtime.sendMessage` reaches
+- Only the service worker and the extension's unlock UI may message the key
+  holder. The key holder accepts a message only if `sender.id` is the
+  extension's own ID, `sender.url` is the service worker or the unlock page,
+  and `sender.origin` is the extension's own origin. The master password goes
+  straight from the unlock page to the key holder and never passes through the
+  service worker. `runtime.sendMessage` reaches
   every extension context, content scripts can reach the key holder directly,
   and every listener must check the sender. (SEC-07)
 - A page's origin is taken from `sender.origin`, never from the message body.
@@ -79,11 +82,8 @@ Accepted risks (prototype):
   there. Which design keeps the vault unlocked on Firefox without weakening
   SEC-07? Candidates: memory-only `storage.session`, keeping the background
   alive, or unlocking again. This needs testing in Firefox. (PLT-01)
-- Whether the master password should pass through the service worker on its
-  way to the key holder. It does so briefly today.
 - **Detecting screen lock.** Whether `chrome.idle` reports `locked` on every
-  desktop platform (not confirmed on Linux), and what auto-lock falls back to
-  where it doesn't (BEX-03).
+  desktop platform (not confirmed on Linux).
 - Whether Chrome Web Store review accepts the `WORKERS` offscreen reason for a
   long-lived key holder. No published policy covers this.
 - How long a public client's ATProto OAuth session lasts. Reported to be at
