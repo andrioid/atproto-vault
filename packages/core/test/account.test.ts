@@ -52,11 +52,11 @@ describe("UNL-01: unlock with master password plus secret key", () => {
     expect(await hasAccount(deps, did)).toBe(false);
     const created = await createAccount(deps, did, "hunter2");
     expect(await hasAccount(deps, did)).toBe(true);
-    const keys = await unlockAccount(deps, did, {
+    const { unlocked } = await unlockAccount(deps, did, {
       password: "hunter2",
       secretKey: created.secretKey,
     });
-    expect(keys).toEqual(created.keys);
+    expect(unlocked).toEqual(created.unlocked);
   });
 
   test("the password alone does not unlock", async () => {

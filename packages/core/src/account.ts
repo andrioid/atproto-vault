@@ -1,6 +1,6 @@
 import { AccountExistsError } from "./errors/account-exists-error.ts";
 import { UnsupportedSuiteError } from "./errors/unsupported-suite-error.ts";
-import type { CryptoSuite, IdentityKeys, SealedKeyStore, UnlockMaterial } from "./crypto.ts";
+import type { CryptoSuite, SealedKeyStore, UnlockMaterial, UnlockedKeyStore } from "./crypto.ts";
 
 /**
  * Where the account key store lives: its own private Space on the user's PDS
@@ -24,7 +24,15 @@ export interface AccountDeps {
 /** Result of creating an account: the caller must show the secret key once. */
 export interface CreatedAccount {
   readonly secretKey: Uint8Array;
-  readonly keys: IdentityKeys;
+  readonly unlocked: UnlockedKeyStore;
+  /** The suite that created the account, for local sealing. */
+  readonly suite: CryptoSuite;
+}
+
+/** An unlocked account: its keys and the suite that opened them. */
+export interface UnlockedAccount {
+  readonly unlocked: UnlockedKeyStore;
+  readonly suite: CryptoSuite;
 }
 
 /** Whether the user's PDS already holds a key store (RFC 008, first run). */
@@ -48,12 +56,12 @@ export const createAccount = async (
     throw new AccountExistsError();
   }
   const secretKey = suite.generateSecretKey();
-  const { sealed, keys } = await suite.createKeyStore(did, {
+  const { sealed, unlocked } = await suite.createKeyStore(did, {
     password,
     secretKey,
   });
   await deps.keyStores.put(did, sealed);
-  return { secretKey, keys };
+  return { secretKey, unlocked, suite };
 };
 
 /**
@@ -64,7 +72,7 @@ export const unlockAccount = async (
   deps: AccountDeps,
   did: string,
   unlock: UnlockMaterial,
-): Promise<IdentityKeys> => {
+): Promise<UnlockedAccount> => {
   const sealed = await deps.keyStores.get(did);
   if (sealed === undefined) {
     throw new Error("No account key store");
@@ -73,5 +81,5 @@ export const unlockAccount = async (
   if (suite === undefined) {
     throw new UnsupportedSuiteError(sealed.suite);
   }
-  return suite.openKeyStore(did, sealed, unlock);
+  return { unlocked: await suite.openKeyStore(did, sealed, unlock), suite };
 };

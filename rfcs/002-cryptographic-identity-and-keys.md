@@ -47,6 +47,9 @@ The key hierarchy (unlock material, key-store keys, user identity key pairs, per
     random nonce and the suite ID, DID and purpose as associated data.
   - The Argon2id parameters are fixed by the suite ID and not stored with the
     key store, so a server cannot downgrade them.
+  - Data a device keeps locally (such as the encrypted OAuth session) is
+    sealed with a local key, `HKDF-SHA256(keyStoreKey, did)`. It doesn't
+    depend on the password, so it survives a password change.
 
   These are experimental choices for cryptographers to review, not settled
   ones.

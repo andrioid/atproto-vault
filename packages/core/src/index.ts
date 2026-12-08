@@ -15,3 +15,5 @@ export * from "./crypto.ts";
 export * from "./errors/account-exists-error.ts";
 export * from "./errors/unlock-error.ts";
 export * from "./errors/unsupported-suite-error.ts";
+export * from "./key-store-cache.ts";
+export * from "./secret-key.ts";

@@ -20,6 +20,13 @@
  *
  * The Argon2id parameters are fixed by the suite, not stored with the key
  * store, so a server cannot downgrade them.
+ *
+ * Data a device keeps locally is sealed with a local key derived from the
+ * key-store key:
+ *
+ *   localKey = HKDF-SHA256(ikm = keyStoreKey, salt = did, info = SUITE/local)
+ *
+ * It does not depend on the password, so it survives a password change.
  */
 import { gcm } from "@noble/ciphers/aes.js";
 import { argon2id } from "@noble/hashes/argon2.js";
@@ -33,6 +40,7 @@ import {
   type IdentityKeys,
   type SealedKeyStore,
   type UnlockMaterial,
+  type UnlockedKeyStore,
   UnlockError,
 } from "@atproto-vault/core";
 
@@ -74,6 +82,10 @@ export const deriveUnlockKey = (
   const secretPart = hkdf(sha256, unlock.secretKey, didBytes, label("secret-key"), KEY_LENGTH);
   return xor(passwordPart, secretPart);
 };
+
+/** Derives the local-storage key from the key-store key. */
+const deriveLocalKey = (did: string, keyStoreKey: Uint8Array): Uint8Array =>
+  hkdf(sha256, keyStoreKey, utf8ToBytes(did), label("local"), KEY_LENGTH);
 
 /** AES-256-GCM with a fresh random nonce, returned as nonce || ciphertext. */
 export const seal = (key: Uint8Array, plaintext: Uint8Array, aad: Uint8Array): Uint8Array => {
@@ -151,7 +163,8 @@ export const experimental0: CryptoSuite = {
         wrappedKey: seal(unlockKey, keyStoreKey, associatedData(did, "key-store-key")),
         sealedKeys: seal(keyStoreKey, encodeKeys(keys), associatedData(did, "identity-keys")),
       };
-      return { sealed, keys };
+      const unlocked: UnlockedKeyStore = { keys, localKey: deriveLocalKey(did, keyStoreKey) };
+      return { sealed, unlocked };
     }),
 
   openKeyStore: (did, sealed, unlock) =>
@@ -162,6 +175,12 @@ export const experimental0: CryptoSuite = {
       const unlockKey = deriveUnlockKey(did, sealed.salt, unlock);
       const keyStoreKey = open(unlockKey, sealed.wrappedKey, associatedData(did, "key-store-key"));
       const keys = open(keyStoreKey, sealed.sealedKeys, associatedData(did, "identity-keys"));
-      return decodeKeys(keys);
+      return { keys: decodeKeys(keys), localKey: deriveLocalKey(did, keyStoreKey) };
     }),
+
+  sealLocal: (localKey, did, purpose, plaintext) =>
+    asPromise(() => seal(localKey, plaintext, associatedData(did, `local/${purpose}`))),
+
+  openLocal: (localKey, did, purpose, sealed) =>
+    asPromise(() => open(localKey, sealed, associatedData(did, `local/${purpose}`))),
 };

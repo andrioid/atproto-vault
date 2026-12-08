@@ -170,6 +170,29 @@ describe("key store", () => {
   });
 });
 
+describe("local sealing", () => {
+  const did = "did:plc:testaccount";
+  const unlock = { password: "pw", secretKey: fill(32, 0x09) };
+  const plaintext = utf8ToBytes("oauth session");
+
+  test("round-trips, survives reopening, and is bound to its purpose", async () => {
+    const { sealed, unlocked } = await experimental0.createKeyStore(did, unlock);
+    const reopened = await experimental0.openKeyStore(did, sealed, unlock);
+    expect(reopened.localKey).toEqual(unlocked.localKey);
+
+    const local = await experimental0.sealLocal(unlocked.localKey, did, "session", plaintext);
+    expect(await experimental0.openLocal(reopened.localKey, did, "session", local)).toEqual(
+      plaintext,
+    );
+    await expect(experimental0.openLocal(unlocked.localKey, did, "other", local)).rejects.toThrow(
+      UnlockError,
+    );
+    await expect(
+      experimental0.openLocal(unlocked.localKey, did, "session", flipBit(local, -1)),
+    ).rejects.toThrow(UnlockError);
+  });
+});
+
 // Computed independently with hash-wasm (Argon2 reference code compiled to
 // WASM) and Node's built-in HKDF, which share no code with @noble.
 const REGRESSION_UNLOCK_KEY = "a03f71088c792206823653a11bb254a2d241e1eac5197e7e6d49de2ff79cb373";

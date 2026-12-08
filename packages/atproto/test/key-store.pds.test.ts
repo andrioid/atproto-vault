@@ -24,11 +24,11 @@ describe.skipIf(pdsUrl === undefined)("key store on the PDS", () => {
 
     const otherDevice = deps(session);
     expect(await hasAccount(otherDevice, session.did)).toBe(true);
-    const keys = await unlockAccount(otherDevice, session.did, {
+    const { unlocked } = await unlockAccount(otherDevice, session.did, {
       password: "hunter2",
       secretKey: created.secretKey,
     });
-    expect(keys).toEqual(created.keys);
+    expect(unlocked).toEqual(created.unlocked);
   });
 
   test("a second key store is refused by the PDS, not only by the client", async () => {

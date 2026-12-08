@@ -102,24 +102,29 @@ ATProto session (browser extension):
   (`identity.launchWebAuthFlow`, which the offscreen document cannot call).
   The OAuth session, its DPoP key and its tokens live in the key holder on
   Chromium and in the background script on Firefox.
-- The OAuth session is separate from the vault keys and is not protected by
-  them. It works while the vault is locked, and it never unlocks anything
-  (SEC-02). When it expires, the vault stays usable offline (SYN-01), and sync
-  resumes once the user has signed in again.
+- The OAuth session never unlocks anything (SEC-02). Between browser
+  restarts it is stored only encrypted, under a key derived from the unlocked
+  key store, so disk holds no plaintext tokens or DPoP key. The client also
+  caches the key store itself (ciphertext) locally, so unlocking doesn't need
+  the PDS. Sync runs only while the vault is unlocked. OAuth sign-in is needed
+  on a device's first use and when the session expires; until then the vault
+  stays usable offline (SYN-01).
+- The secret key is stored on the enrolled device (RFC 003), so after the
+  first unlock a device asks only for the master password.
 - The reference implementation uses atcute (`@atcute/*`) as its ATProto
   client library.
 
 Accepted risks (prototype):
 
 - **Extractable DPoP key.** atcute generates the DPoP private key as
-  extractable and stores it as a JWK, which includes the private part. Anyone
-  who can read the extension's storage can use the ATProto session from
-  elsewhere until it expires. They could withhold, delete or replay ciphertext,
+  extractable and handles it as a JWK, which includes the private part. At
+  rest it is encrypted under the vault (see above), but while the vault is
+  unlocked it sits in the key holder's memory, where code running in the
+  extension could copy it and use the ATProto session elsewhere until it
+  expires. With it, an attacker could withhold, delete or replay ciphertext,
   but could not read or forge vault content (SEC-01, SEC-02, SEC-03). This is
-  accepted while prototyping. Making the key non-extractable is not enough on
-  its own: browsers persist non-extractable keys in the profile on disk too.
-  Revisit this before any recommendation for real use (SEC-09), and consider
-  raising CryptoKey-backed DPoP keys with atcute.
+  accepted while prototyping. Revisit it before any recommendation for real
+  use (SEC-09), and consider raising CryptoKey-backed DPoP keys with atcute.
 
 ## Open questions
 

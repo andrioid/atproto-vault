@@ -17,6 +17,16 @@ export interface IdentityKeys {
   readonly signing: KeyPair;
 }
 
+/** What an open key store yields. */
+export interface UnlockedKeyStore {
+  readonly keys: IdentityKeys;
+  /**
+   * Symmetric key for data this device stores locally, such as the encrypted
+   * OAuth session (RFC 008). It survives a password change.
+   */
+  readonly localKey: Uint8Array;
+}
+
 export interface KeyPair {
   readonly publicKey: Uint8Array;
   readonly secretKey: Uint8Array;
@@ -42,7 +52,7 @@ export interface CryptoSuite {
   readonly createKeyStore: (
     did: string,
     unlock: UnlockMaterial,
-  ) => Promise<{ sealed: SealedKeyStore; keys: IdentityKeys }>;
+  ) => Promise<{ sealed: SealedKeyStore; unlocked: UnlockedKeyStore }>;
   /**
    * Opens a key store. Rejects with `UnlockError` if the unlock material is
    * wrong or the key store was modified (SEC-03).
@@ -51,5 +61,19 @@ export interface CryptoSuite {
     did: string,
     sealed: SealedKeyStore,
     unlock: UnlockMaterial,
-  ) => Promise<IdentityKeys>;
+  ) => Promise<UnlockedKeyStore>;
+  /** Encrypts data this device keeps locally, bound to `did` and `purpose`. */
+  readonly sealLocal: (
+    localKey: Uint8Array,
+    did: string,
+    purpose: string,
+    plaintext: Uint8Array,
+  ) => Promise<Uint8Array>;
+  /** Reverses `sealLocal`. Rejects with `UnlockError` on tampering. */
+  readonly openLocal: (
+    localKey: Uint8Array,
+    did: string,
+    purpose: string,
+    sealed: Uint8Array,
+  ) => Promise<Uint8Array>;
 }
