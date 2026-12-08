@@ -8,7 +8,7 @@
 
 ## Scope
 
-Lexicon schemas for vaults, secrets, heads, revisions, key envelopes and membership. Also covers what the PDS can observe (metadata leakage).
+Lexicon schemas for vaults, secrets, revisions, key envelopes and membership. Also covers what the PDS can observe (metadata leakage).
 
 ## Decisions
 

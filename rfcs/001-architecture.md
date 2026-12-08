@@ -55,7 +55,8 @@ Non-goals:
   opaque resource ID.
 - **Revision**: an immutable, complete, encrypted snapshot of a secret, with
   references to its parent revision(s).
-- **Head**: the mutable pointer from a secret to its current revision(s).
+- **Head**: a revision of a secret that no other revision names as a parent.
+  Heads are computed by clients, not stored (RFC 005).
 - **Key envelope**: a vault key encrypted and authenticated for one authorized
   member.
 - **Unlock material**: what a user presents to unlock: a master password plus

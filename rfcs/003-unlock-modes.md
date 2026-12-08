@@ -18,6 +18,11 @@ Standard mode (master password + 256-bit software secret key), hardware mode (ma
 - Where a platform doesn't report screen lock, auto-lock relies on the idle
   period and browser close alone. The idle period is the same everywhere.
 
+- In standard mode, the secret key is stored in the client's local storage
+  on each enrolled device. It is useless without the master password. A new
+  device gets it from the offline backup (REC-01) or from an enrolled device
+  (REC-02). (UNL-01)
+
 ## Open questions
 
 - The length of the fixed idle period, and what counts as activity.
