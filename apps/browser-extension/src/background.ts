@@ -1,19 +1,25 @@
 /**
  * Background context: the Chromium service worker (RFC 008). It holds no keys
  * or secrets. It runs the authorization flow (offscreen documents can't call
- * chrome.identity), relays to the key holder, and runs auto-lock. Chromium can
+ * chrome.identity), relays to the key holder, fills pages, and runs auto-lock. Chromium can
  * stop it at any time, so listeners are registered at the top level and no
  * state lives in module variables.
  */
+import { currentPage, fillTab } from "./fill/fill-tab.ts";
 import {
   type BackgroundRequest,
+  type Credential,
+  type FillTarget,
   type KeyHolderRequest,
   type MessageListener,
   type VaultStatus,
   addMessageListener,
+  type PageSuggestions,
   isBackgroundRequest,
+  isCredential,
   isReply,
   isString,
+  isSuggestions,
   isTrustedSender,
   isVaultStatus,
   replyValue,
@@ -67,8 +73,34 @@ const signIn = async (identifier: string): Promise<VaultStatus> => {
   return askKeyHolder({ target: "keyHolder", type: "finishSignIn", redirectUrl }, isVaultStatus);
 };
 
-const handle = async (request: BackgroundRequest): Promise<VaultStatus | undefined> => {
+const pageSuggestions = async (): Promise<PageSuggestions | undefined> => {
+  const page = await currentPage();
+  if (page === undefined) {
+    return undefined;
+  }
+  const suggestions = await askKeyHolder(
+    { target: "keyHolder", type: "suggestions", url: page.url },
+    isSuggestions,
+  );
+  return { page, suggestions };
+};
+
+const fill = (secret: string, page: FillTarget): Promise<void> =>
+  fillTab(page, (url): Promise<Credential> =>
+    askKeyHolder({ target: "keyHolder", type: "credentialForFill", secret, url }, isCredential),
+  );
+
+const handle = async (
+  request: BackgroundRequest,
+): Promise<VaultStatus | PageSuggestions | undefined> => {
   switch (request.type) {
+    case "pageSuggestions": {
+      return pageSuggestions();
+    }
+    case "fill": {
+      await fill(request.secret, request.page);
+      return undefined;
+    }
     case "signIn": {
       return signIn(request.identifier);
     }
@@ -81,6 +113,36 @@ const handle = async (request: BackgroundRequest): Promise<VaultStatus | undefin
   }
   return undefined;
 };
+
+const openPopup = async (): Promise<void> => {
+  try {
+    await chrome.action.openPopup();
+  } catch {
+    // Some browsers can't open the popup from a shortcut; the user clicks the icon.
+  }
+};
+
+/**
+ * The fill shortcut (RFC 008): fills directly only when exactly one login
+ * matches the page's exact origin; otherwise the popup lets the user choose.
+ */
+const fillFromShortcut = async (): Promise<void> => {
+  const status = await askKeyHolder({ target: "keyHolder", type: "status" }, isVaultStatus);
+  const found = status.unlocked ? await pageSuggestions() : undefined;
+  const exact = found?.suggestions.filter((suggestion) => suggestion.match === "exact") ?? [];
+  const [only] = exact;
+  if (found === undefined || exact.length !== 1 || only === undefined) {
+    await openPopup();
+    return;
+  }
+  await fill(only.secret, found.page);
+};
+
+chrome.commands.onCommand.addListener((command) => {
+  if (command === "fill-login") {
+    fillFromShortcut().catch(openPopup);
+  }
+});
 
 chrome.idle.setDetectionInterval(AUTO_LOCK_IDLE_SECONDS);
 chrome.idle.onStateChanged.addListener((idleState) => {

@@ -3,7 +3,7 @@
  * RFC 008: logins are managed in the popup in milestone 1).
  */
 import { element } from "./dom.ts";
-import type { Login, LoginEntry, VaultClient } from "./vault-client.ts";
+import type { Login, LoginEntry, Suggestion, VaultClient } from "./vault-client.ts";
 
 const emptyLogin: Login = { title: "", username: "", password: "", urls: [], notes: "" };
 
@@ -88,7 +88,53 @@ export class LoginsView {
       this.#showEditor();
     });
     this.#fillList(list, entries, "");
-    this.#slot.replaceChildren(labelled("Search logins", search), list, add);
+    const forPage = await this.#suggestionsView();
+    this.#slot.replaceChildren(...forPage, labelled("Search logins", search), list, add);
+  };
+
+  /** "For this site": the matching logins, each with a Fill button (BEX-01). */
+  readonly #suggestionsView = async (): Promise<Node[]> => {
+    const { suggestions, fill } = this.#client;
+    if (suggestions === undefined || fill === undefined) {
+      return [];
+    }
+    const found = await suggestions().catch((error: unknown) => {
+      this.#showError(error);
+      return [];
+    });
+    if (found.length === 0) {
+      return [];
+    }
+    const list = element("ul", { className: "logins suggestions" });
+    list.append(...found.map((suggestion) => this.#suggestionItem(suggestion, fill)));
+    return [element("h2", { textContent: "For this site" }), list];
+  };
+
+  readonly #suggestionItem = (
+    suggestion: Suggestion,
+    fill: (secret: string) => Promise<void>,
+  ): Node => {
+    const button = element("button", { type: "button", className: "login fill" });
+    button.append(
+      element("strong", { textContent: `Fill ${suggestion.title}` }),
+      element("span", {
+        textContent:
+          suggestion.match === "exact"
+            ? suggestion.username
+            : `${suggestion.username} (saved for a related site)`,
+      }),
+    );
+    button.addEventListener("click", (event) => {
+      // Only a real user action fills; synthetic clicks never do (RFC 008).
+      if (!event.isTrusted) {
+        return;
+      }
+      this.#showError("");
+      fill(suggestion.secret).catch(this.#showError);
+    });
+    const item = element("li");
+    item.append(button);
+    return item;
   };
 
   readonly #fillList = (list: HTMLElement, entries: readonly LoginEntry[], query: string): void => {

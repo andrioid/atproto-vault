@@ -18,6 +18,17 @@ export interface VaultStatus {
   readonly unlocked: boolean;
 }
 
+/** How a saved login matches the current page (RFC 008, BEX-01). */
+export type MatchKind = "exact" | "site";
+
+/** A login offered for the current page. Carries no password. */
+export interface Suggestion {
+  readonly secret: string;
+  readonly title: string;
+  readonly username: string;
+  readonly match: MatchKind;
+}
+
 export interface VaultClient {
   readonly status: () => Promise<VaultStatus>;
   readonly signIn: (identifier: string) => Promise<VaultStatus>;
@@ -30,4 +41,11 @@ export interface VaultClient {
   readonly listLogins: () => Promise<readonly LoginEntry[]>;
   /** Adds a login, or edits one when `parent` names it (ITM-01). */
   readonly saveLogin: (login: Login, parent: LoginParent | undefined) => Promise<LoginEntry>;
+  /**
+   * Logins for the page in the current tab, exact matches first. Absent where
+   * there is no page to fill, such as the site's demo.
+   */
+  readonly suggestions?: () => Promise<readonly Suggestion[]>;
+  /** Fills a suggested login into the current page (BEX-01). */
+  readonly fill?: (secret: string) => Promise<void>;
 }

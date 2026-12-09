@@ -5,10 +5,12 @@
 import {
   type BackgroundRequest,
   type KeyHolderRequest,
+  type FillTarget,
   isLoginEntries,
   isLoginEntry,
   isReply,
   isString,
+  isPageSuggestions,
   isUndefined,
   isVaultStatus,
   replyValue,
@@ -26,6 +28,9 @@ const send = async <T>(
   return replyValue(reply, isValue);
 };
 
+/** The page the shown suggestions are for; a fill must target the same one. */
+let shownPage: FillTarget | undefined;
+
 const client: VaultClient = {
   status: () => send({ target: "background", type: "status" }, isVaultStatus),
   signIn: (identifier) => send({ target: "background", type: "signIn", identifier }, isVaultStatus),
@@ -37,6 +42,18 @@ const client: VaultClient = {
   listLogins: () => send({ target: "keyHolder", type: "listLogins" }, isLoginEntries),
   saveLogin: (login, parent) =>
     send({ target: "keyHolder", type: "saveLogin", login, parent }, isLoginEntry),
+  suggestions: async () => {
+    const found = await send({ target: "background", type: "pageSuggestions" }, isPageSuggestions);
+    shownPage = found?.page;
+    return found?.suggestions ?? [];
+  },
+  fill: async (secret) => {
+    if (shownPage === undefined) {
+      throw new Error("No page to fill");
+    }
+    await send({ target: "background", type: "fill", secret, page: shownPage }, isUndefined);
+    window.close();
+  },
 };
 
 const root = document.querySelector<HTMLElement>("#app");

@@ -82,6 +82,25 @@ Browser extension:
 - A credential is filled only when the user acts, by choosing a suggestion or
   using a shortcut. Nothing is filled when a page loads. Synthetic events
   (`isTrusted` false) never trigger a fill. (BEX-01, SEC-07)
+- The extension has no standing access to websites. It uses `activeTab`: the
+  browser grants access to the current tab only when the user clicks the
+  toolbar icon or presses the shortcut, and the fill script is injected then
+  (`scripting.executeScript`). The install prompt shows no "read and change
+  all your data on all websites" warning. In exchange, the extension can't
+  fill logins inside cross-origin iframes, offer to save a login after
+  sign-in, or badge sites with saved logins. Asking for broader access as an
+  optional permission stays possible later. (BEX-01, SEC-07)
+- Only the top frame is filled. The page's URL comes from the browser
+  (`tabs.get`), never from the page. The service worker probes the frame for
+  its `documentId`, asks the key holder for the credential, and injects the
+  fill into that `documentId` only. The fill script checks that the URL is
+  unchanged and that the document doesn't have an opaque origin. The key
+  holder releases a credential for filling only if it matches the page URL,
+  and only to the service worker. The username and password pass through the
+  service worker during a fill; it keeps no copy. (BEX-01, SEC-07)
+- The fill shortcut fills directly only when exactly one saved login matches
+  the page's exact origin. Otherwise it opens the popup, which lists the
+  matching logins first, so the user chooses. (BEX-01)
 
 First run (browser extension):
 
@@ -137,6 +156,17 @@ Accepted risks (prototype):
   use (SEC-09), and consider raising CryptoKey-backed DPoP keys with atcute.
 
 ## Open questions
+
+- The exclusion list for hosts that serve user content under a shared
+  domain isn't built yet. Until it is, only the Public Suffix List (with its
+  private section) separates sites. The reference client pins the list
+  through an exact tldts version.
+- The fill shortcut can't be exercised by the automated tests: headless
+  Chrome can't press extension shortcuts or click the toolbar icon. The
+  end-to-end test fills from the popup, using the development build's
+  localhost access in place of the `activeTab` grant.
+- Matching a page fetches and verifies every revision from the PDS each
+  time. A local cache (SYN-01) would make suggestions instant.
 
 - Whether `storage.session` contents can reach disk through swap or crash
   dumps on Firefox. A clean close was tested; crashes and swap were not.

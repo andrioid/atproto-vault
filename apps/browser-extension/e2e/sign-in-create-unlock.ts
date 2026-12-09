@@ -1,24 +1,18 @@
 // End-to-end check in Chrome against the local PDS:
 //   mise run dev:up && mise run test:e2e
-// Signs in with OAuth, creates a vault, adds and edits a login, locks, and
-// unlocks with the stored secret key (UNL-01, BEX-03, SEC-07, VLT-01, ITM-01).
+// Signs in with OAuth, creates a vault, adds and edits a login, locks,
+// unlocks with the stored secret key, and fills the login into a page
+// (UNL-01, BEX-03, SEC-07, VLT-01, ITM-01, BEX-01).
 import { fileURLToPath } from "node:url";
 import { type Browser, type Page, launch } from "puppeteer-core";
+import { fillOnPage, serveLoginPage } from "./fill.ts";
+import { log, sleep, textOf, waitForText } from "./helpers.ts";
 
 const PDS = process.env["ATPROTO_VAULT_PDS_URL"] ?? "http://localhost:2583";
 const CHROME = process.env["CHROME"] ?? "/usr/bin/google-chrome";
 const extensionDir = fileURLToPath(new URL("../dist", import.meta.url));
 const accountPassword = "dev-only-account-password";
 const masterPassword = "correct horse battery staple";
-
-const log = (line: string): void => {
-  process.stdout.write(`${line}\n`);
-};
-
-const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
 
 const createPdsAccount = async (): Promise<{ handle: string; did: string }> => {
   const suffix = crypto.randomUUID().slice(0, 8);
@@ -89,22 +83,6 @@ const submit = async (page: Page, values: Readonly<Record<string, string>>): Pro
   await page.click("button[type=submit]");
 };
 
-const textOf = (page: Page): Promise<string> =>
-  page.evaluate(() => document.body.textContent ?? "");
-
-const waitForText = async (page: Page, text: string): Promise<void> => {
-  await page
-    .waitForFunction(
-      (wanted: string) => document.body.textContent?.includes(wanted) ?? false,
-      { timeout: 30_000 },
-      text,
-    )
-    .catch(async (error: unknown) => {
-      log(`waiting for "${text}", popup shows: ${await textOf(page)}`);
-      throw error;
-    });
-};
-
 const approveOnPds = async (browser: Browser): Promise<void> => {
   const target = await browser.waitForTarget((t) => t.url().startsWith(`${PDS}/oauth/authorize`), {
     timeout: 20_000,
@@ -170,13 +148,13 @@ const createVault = async (browser: Browser, extensionId: string): Promise<Page>
 const login = { title: "Example login", username: "alice", password: "s3cret-e2e" };
 
 /** 3. Add a login to the vault that came with the account (VLT-01, ITM-01). */
-const addLogin = async (popup: Page): Promise<void> => {
+const addLogin = async (popup: Page, siteUrl: string): Promise<void> => {
   await popup.click("button::-p-text(Add login)");
   await popup.waitForSelector("form.editor");
   await popup.type("input[name=title]", login.title);
   await popup.type("input[name=username]", login.username);
   await popup.type("input[name=password]", login.password);
-  await popup.type("textarea[name=urls]", "https://example.com/login");
+  await popup.type("textarea[name=urls]", siteUrl);
   await popup.click("button[type=submit]");
   await waitForText(popup, login.title);
   log("login added");
@@ -273,10 +251,20 @@ const run = async (browser: Browser, handle: string): Promise<void> => {
   const extensionId = await browser.installExtension(extensionDir);
   await signIn(browser, extensionId, handle);
   const popup = await createVault(browser, extensionId);
-  await addLogin(popup);
+  const loginPage = await serveLoginPage();
+  await addLogin(popup, new URL(loginPage.url).origin);
   await lockAndUnlock(popup);
   await editLogin(popup);
   await checkSessionSealed(popup);
+  await popup.close();
+  try {
+    await fillOnPage(browser, extensionId, loginPage.url, {
+      username: login.username,
+      password: "edited-password",
+    });
+  } finally {
+    loginPage.close();
+  }
 };
 
 const account = await createPdsAccount();

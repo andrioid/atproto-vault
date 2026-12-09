@@ -46,7 +46,9 @@
               "HTMLElement",
               "HTMLFormElement",
               "HTMLInputElement",
-              "HTMLTextAreaElement"
+              "HTMLTextAreaElement",
+              "MouseEvent",
+              "PointerEvent"
             ]
           },
           {
@@ -63,6 +65,11 @@
             "from": "package",
             "name": ["OAuthClient", "OAuthSession", "StoredSession", "StoredState"],
             "package": "@atcute/oauth-node-client"
+          },
+          {
+            "from": "package",
+            "name": ["IncomingMessage", "ServerResponse"],
+            "package": "http"
           }
         ],
         "treatMethodsAsReadonly": true

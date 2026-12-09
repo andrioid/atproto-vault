@@ -27,6 +27,7 @@ import {
   spacesVaultRepository,
 } from "@atproto-vault/atproto";
 import { config } from "./config.ts";
+import { matchKind, suggestionsFor } from "./fill/match.ts";
 import {
   BACKGROUND_ONLY,
   type KeyHolderRequest,
@@ -169,6 +170,24 @@ const handlers = {
     return listLogins(opened, vault);
   },
 
+  suggestions: async (request: Extract<KeyHolderRequest, { type: "suggestions" }>) => {
+    const { deps: opened, vault } = await openVault();
+    return suggestionsFor(await listLogins(opened, vault), request.url);
+  },
+
+  /** Releases a credential only for a page its saved URLs match (BEX-01). */
+  credentialForFill: async (request: Extract<KeyHolderRequest, { type: "credentialForFill" }>) => {
+    const { deps: opened, vault } = await openVault();
+    const entry = (await listLogins(opened, vault)).find((item) => item.secret === request.secret);
+    if (
+      entry === undefined ||
+      !entry.login.urls.some((url) => matchKind(url, request.url) !== undefined)
+    ) {
+      throw new Error("That login isn't saved for this site");
+    }
+    return { username: entry.login.username, password: entry.login.password };
+  },
+
   saveLogin: async (request: Extract<KeyHolderRequest, { type: "saveLogin" }>) => {
     if (
       !isLogin(request.login) ||
@@ -203,6 +222,12 @@ const handle = (request: KeyHolderRequest): Promise<unknown> => {
     }
     case "saveLogin": {
       return handlers.saveLogin(request);
+    }
+    case "suggestions": {
+      return handlers.suggestions(request);
+    }
+    case "credentialForFill": {
+      return handlers.credentialForFill(request);
     }
     default: {
       // `isKeyHolderRequest` checks only that `type` is a string.

@@ -1,4 +1,4 @@
-import type { Login, LoginEntry, LoginParent, VaultStatus } from "./ui/vault-client.ts";
+import type { Login, LoginEntry, LoginParent, Suggestion, VaultStatus } from "./ui/vault-client.ts";
 
 export type { VaultStatus } from "./ui/vault-client.ts";
 
@@ -24,6 +24,13 @@ export type KeyHolderRequest =
       readonly secretKey: string | undefined;
     }
   | { readonly target: "keyHolder"; readonly type: "listLogins" }
+  | { readonly target: "keyHolder"; readonly type: "suggestions"; readonly url: string }
+  | {
+      readonly target: "keyHolder";
+      readonly type: "credentialForFill";
+      readonly secret: string;
+      readonly url: string;
+    }
   | {
       readonly target: "keyHolder";
       readonly type: "saveLogin";
@@ -33,8 +40,33 @@ export type KeyHolderRequest =
 
 export type BackgroundRequest =
   | { readonly target: "background"; readonly type: "signIn"; readonly identifier: string }
+  | { readonly target: "background"; readonly type: "pageSuggestions" }
+  | {
+      readonly target: "background";
+      readonly type: "fill";
+      readonly secret: string;
+      readonly page: FillTarget;
+    }
   | { readonly target: "background"; readonly type: "status" }
   | { readonly target: "background"; readonly type: "lock" };
+
+/** The tab a fill targets, and the URL it showed when the user chose. */
+export interface FillTarget {
+  readonly tabId: number;
+  readonly url: string;
+}
+
+/** What the popup shows for the current page. */
+export interface PageSuggestions {
+  readonly page: FillTarget;
+  readonly suggestions: readonly Suggestion[];
+}
+
+/** Username and password for one fill. Only the service worker receives it. */
+export interface Credential {
+  readonly username: string;
+  readonly password: string;
+}
 
 export type Reply<T> =
   | { readonly ok: true; readonly value: T }
@@ -67,7 +99,12 @@ export const addMessageListener = (listener: MessageListener): void => {
 };
 
 /** Message types the key holder accepts only from the service worker. */
-export const BACKGROUND_ONLY = new Set(["beginSignIn", "finishSignIn"]);
+export const BACKGROUND_ONLY = new Set([
+  "beginSignIn",
+  "finishSignIn",
+  "suggestions",
+  "credentialForFill",
+]);
 
 /**
  * Checks a sender against an exact allowlist of extension pages (RFC 008):
@@ -141,6 +178,26 @@ export const isLoginEntry = (value: unknown): value is LoginEntry =>
 
 export const isLoginEntries = (value: unknown): value is readonly LoginEntry[] =>
   Array.isArray(value) && value.every((item) => isLoginEntry(item));
+
+export const isSuggestion = (value: unknown): value is Suggestion =>
+  isObject(value) &&
+  typeof value["secret"] === "string" &&
+  typeof value["title"] === "string" &&
+  typeof value["username"] === "string" &&
+  (value["match"] === "exact" || value["match"] === "site");
+
+export const isSuggestions = (value: unknown): value is readonly Suggestion[] =>
+  Array.isArray(value) && value.every((item) => isSuggestion(item));
+
+const isFillTarget = (value: unknown): value is FillTarget =>
+  isObject(value) && typeof value["tabId"] === "number" && typeof value["url"] === "string";
+
+export const isPageSuggestions = (value: unknown): value is PageSuggestions | undefined =>
+  value === undefined ||
+  (isObject(value) && isFillTarget(value["page"]) && isSuggestions(value["suggestions"]));
+
+export const isCredential = (value: unknown): value is Credential =>
+  isObject(value) && typeof value["username"] === "string" && typeof value["password"] === "string";
 
 export const isString = (value: unknown): value is string => typeof value === "string";
 
