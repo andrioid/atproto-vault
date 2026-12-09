@@ -1,15 +1,15 @@
 /**
- * Build-time configuration, injected by `scripts/build.ts`. Development
- * builds read `dev.config.json` (from `mise run dev:setup`); without it the
- * build is unconfigured, because the production client metadata isn't hosted
- * yet.
+ * Build-time configuration, injected by `scripts/build.ts`: the production
+ * settings (`scripts/production.ts`), or development settings from
+ * `dev.config.json` (written by `mise run dev:setup`).
  */
+import type { HandleResolution } from "@atproto-vault/atproto";
+
 export interface VaultConfig {
-  readonly configured: boolean;
   /** URL of the OAuth client metadata document. */
   readonly clientId: string;
   readonly plcUrl: string;
-  readonly handleResolverUrl: string;
+  readonly handles: HandleResolution;
   /** DEVELOPMENT ONLY: accept the local PDS's http: authorization server. */
   readonly allowHttpForDevelopment: boolean;
 }

@@ -8,5 +8,5 @@
     "declarationMap": false,
     "allowImportingTsExtensions": true
   },
-  "include": ["build.ts"]
+  "include": ["*.ts"]
 }

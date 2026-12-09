@@ -5,8 +5,12 @@
  */
 import {
   CompositeDidDocumentResolver,
+  CompositeHandleResolver,
+  DohJsonHandleResolver,
+  type HandleResolver,
   LocalActorResolver,
   PlcDidDocumentResolver,
+  WellKnownHandleResolver,
   XrpcHandleResolver,
 } from "@atcute/identity-resolver";
 import type { ActorIdentifier, Did } from "@atcute/lexicons";
@@ -30,6 +34,33 @@ export interface SessionStorage {
   readonly delete: (key: string) => Promise<void>;
 }
 
+/**
+ * How handles become DIDs (RFC 008). Production looks the handle up itself,
+ * with DNS TXT over DNS-over-HTTPS and HTTPS `/.well-known/atproto-did`, so
+ * no ATProto service learns who is signing in.
+ */
+export type HandleResolution =
+  | {
+      readonly method: "dns-and-https";
+      /** A DNS-over-HTTPS JSON endpoint, such as Cloudflare's. */
+      readonly dohUrl: string;
+    }
+  | {
+      /** DEVELOPMENT: ask a service, such as the local PDS. */
+      readonly method: "xrpc";
+      readonly serviceUrl: string;
+    };
+
+const handleResolver = (resolution: HandleResolution): HandleResolver =>
+  resolution.method === "xrpc"
+    ? new XrpcHandleResolver({ serviceUrl: resolution.serviceUrl })
+    : new CompositeHandleResolver({
+        methods: {
+          dns: new DohJsonHandleResolver({ dohUrl: resolution.dohUrl }),
+          http: new WellKnownHandleResolver(),
+        },
+      });
+
 export interface OAuthConfig {
   /** URL of the client metadata document. */
   readonly clientId: string;
@@ -37,8 +68,7 @@ export interface OAuthConfig {
   readonly redirectUri: string;
   /** PLC directory used to resolve `did:plc` identities. */
   readonly plcUrl: string;
-  /** Service that resolves handles (`com.atproto.identity.resolveHandle`). */
-  readonly handleResolverUrl: string;
+  readonly handles: HandleResolution;
   readonly sessions: SessionStorage;
   /**
    * DEVELOPMENT ONLY: accept `http:` authorization servers, as the local PDS
@@ -143,7 +173,7 @@ export const createOAuth = (config: OAuthConfig): OAuth => {
     },
     stores: { sessions: sessionStore(config.sessions), states: memoryStateStore() },
     actorResolver: new LocalActorResolver({
-      handleResolver: new XrpcHandleResolver({ serviceUrl: config.handleResolverUrl }),
+      handleResolver: handleResolver(config.handles),
       didDocumentResolver: new CompositeDidDocumentResolver({
         methods: { plc: new PlcDidDocumentResolver({ apiUrl: config.plcUrl }) },
       }),

@@ -43,7 +43,7 @@ const oauth = createOAuth({
   // call chrome.identity themselves.
   redirectUri: `https://${chrome.runtime.id}.chromiumapp.org/`,
   plcUrl: config.plcUrl,
-  handleResolverUrl: config.handleResolverUrl,
+  handles: config.handles,
   sessions,
   allowHttpForDevelopment: config.allowHttpForDevelopment,
 });

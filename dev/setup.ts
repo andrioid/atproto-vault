@@ -9,7 +9,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash, createPublicKey } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { OAUTH_SCOPE } from "../packages/atproto/src/scope.ts";
+import { clientMetadata } from "../packages/atproto/src/client-metadata.ts";
 
 const CLIENT_HOST = "dev-client.vault.scrolls.org";
 const root = new URL("..", import.meta.url).pathname;
@@ -90,18 +90,12 @@ mkdirSync(`${root}dev/client-meta/public`, { recursive: true });
 writeFileSync(
   `${root}dev/client-meta/public/oauth-client-metadata.json`,
   `${JSON.stringify(
-    {
-      client_id: clientId,
-      client_name: "atproto-vault (development)",
-      client_uri: `https://${CLIENT_HOST}`,
-      redirect_uris: [redirectUri],
-      scope: OAUTH_SCOPE,
-      grant_types: ["authorization_code", "refresh_token"],
-      response_types: ["code"],
-      token_endpoint_auth_method: "none",
-      application_type: "web",
-      dpop_bound_access_tokens: true,
-    },
+    clientMetadata({
+      clientId,
+      clientName: "atproto-vault (development)",
+      clientUri: `https://${CLIENT_HOST}`,
+      redirectUris: [redirectUri],
+    }),
     undefined,
     2,
   )}\n`,

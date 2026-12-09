@@ -77,6 +77,16 @@ run = "node e2e/sign-in-create-unlock.ts"
 description = "Run every check"
 depends = ["lint", "format:check", "typecheck", "test", "req:check", "site:build", "ext:build"]
 
+[tasks."ext:package"]
+description = "Production build of the extension, zipped for the Chrome Web Store"
+dir = "apps/browser-extension"
+run = ["node scripts/build.ts --production", "node scripts/package.ts"]
+
+[tasks."ext:metadata"]
+description = "Write the production OAuth client metadata into the site: mise run ext:metadata -- <extension-id>"
+dir = "apps/browser-extension"
+run = "node scripts/client-metadata.ts"
+
 [tasks."site:dev"]
 description = "Serve the RFC site locally with live reload"
 dir = "site"

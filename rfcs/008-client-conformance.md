@@ -124,6 +124,17 @@ ATProto session (browser extension):
   redirect URLs (`https://<id>.chromiumapp.org/` on Chromium,
   `https://<id>.extensions.allizom.org/` on Firefox). There is no
   confidential-client backend (ARC-01).
+- Production client ID: `https://vault.scrolls.org/oauth-client-metadata.json`.
+  The Chrome Web Store assigns the extension's ID, so the metadata (with its
+  `chromiumapp.org` redirect URI) is generated and published only after the
+  first upload. Development builds pin their own ID with a manifest key and
+  use the local client metadata server.
+- The extension resolves handles itself, with no resolver service of ours:
+  DNS `_atproto` TXT records over DNS-over-HTTPS (Cloudflare,
+  `cloudflare-dns.com`) raced against HTTPS `/.well-known/atproto-did`. DIDs
+  resolve through `plc.directory` or `did:web`. Cloudflare sees which handles
+  are looked up and when. The well-known lookup needs the handle's host to
+  allow cross-origin requests; when it doesn't, the DNS method still works.
 - The client requests only `space:` scopes limited to the vault's space type
   and collections, never public repository writes.
 - The service worker only starts the authorization flow

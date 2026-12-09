@@ -1,16 +1,20 @@
-// Bundles the extension into dist/, which loads unpacked in Chromium. Run with
-// `mise run ext:build`.
+// Bundles the extension, which loads unpacked in Chromium.
 //
-// If dev.config.json exists (from `mise run dev:setup`), this is a development
-// build for the local PDS: it pins the extension ID with a manifest key,
-// allows the local http: PDS, and grants host access to localhost. Otherwise
-// the build is unconfigured, since the production client metadata isn't
-// hosted yet.
+//   node scripts/build.ts               development build into dist/ if
+//                                       dev.config.json exists, else production
+//   node scripts/build.ts --production  production build into dist-production/
+//
+// A development build (dev.config.json from `mise run dev:setup`) targets the
+// local PDS: it pins the extension ID with a manifest key, allows the local
+// http: PDS, and grants host access to localhost. A production build uses
+// scripts/production.ts and has no manifest key: the Chrome Web Store assigns
+// the ID.
 import { existsSync } from "node:fs";
 import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import type { VaultConfig } from "../src/config.ts";
+import { PRODUCTION_CONFIG } from "./production.ts";
 
 interface DevConfig {
   readonly manifestKey: string;
@@ -20,7 +24,8 @@ interface DevConfig {
 }
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const outdir = `${root}dist`;
+const production = process.argv.includes("--production");
+const outdir = production ? `${root}dist-production` : `${root}dist`;
 const devConfigPath = `${root}dev.config.json`;
 
 const parseDevConfig = (text: string): DevConfig => {
@@ -47,24 +52,18 @@ const parseDevConfig = (text: string): DevConfig => {
   };
 };
 
-const dev = existsSync(devConfigPath)
-  ? parseDevConfig(await readFile(devConfigPath, "utf8"))
-  : undefined;
+const dev =
+  !production && existsSync(devConfigPath)
+    ? parseDevConfig(await readFile(devConfigPath, "utf8"))
+    : undefined;
 
 const config: VaultConfig =
   dev === undefined
-    ? {
-        configured: false,
-        clientId: "",
-        plcUrl: "",
-        handleResolverUrl: "",
-        allowHttpForDevelopment: false,
-      }
+    ? PRODUCTION_CONFIG
     : {
-        configured: true,
         clientId: dev.clientId,
         plcUrl: dev.plcUrl,
-        handleResolverUrl: dev.pdsUrl,
+        handles: { method: "xrpc", serviceUrl: dev.pdsUrl },
         allowHttpForDevelopment: true,
       };
 

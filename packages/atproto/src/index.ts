@@ -6,7 +6,9 @@
  */
 export type { PdsSession } from "./session.ts";
 export { PdsError, spacesKeyStoreRepository } from "./key-store.ts";
+export { clientMetadata } from "./client-metadata.ts";
+export type { ClientMetadataOptions } from "./client-metadata.ts";
 export { createOAuth } from "./oauth.ts";
 export { spacesVaultRepository } from "./vault-repository.ts";
 export { OAUTH_SCOPE } from "./scope.ts";
-export type { OAuth, OAuthConfig, SessionStorage } from "./oauth.ts";
+export type { HandleResolution, OAuth, OAuthConfig, SessionStorage } from "./oauth.ts";
