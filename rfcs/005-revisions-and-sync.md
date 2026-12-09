@@ -56,3 +56,6 @@ Revision-based storage, heads computed by clients, branching on concurrent edits
 - What exactly the fixed retention rule is: a revision count, a time window, or both.
 - How pruning interacts with parent references, signatures and rollback detection.
 - What trusted state a client persists to detect rollback.
+- A server that serves a changed copy of a revision can't be corrected:
+  writes are create-only, so the client keeps its own copy and warns on each
+  sync. Should a client be able to repair such a record?

@@ -16,6 +16,17 @@ export interface VaultStatus {
   /** Whether the secret key is stored on this device (RFC 003). */
   readonly hasSecretKey: boolean;
   readonly unlocked: boolean;
+  /** Sync with the PDS; present while unlocked (RFC 005). */
+  readonly sync?: SyncStatus | undefined;
+}
+
+export interface SyncStatus {
+  /** Whether the last attempt to reach the PDS succeeded. */
+  readonly online: boolean;
+  /** Saved changes not yet uploaded. */
+  readonly unsynced: number;
+  /** A problem with the server's data, to show the user (SYN-04). */
+  readonly warning?: string | undefined;
 }
 
 /** How a saved login matches the current page (RFC 008, BEX-01). */

@@ -2,11 +2,12 @@
 //   mise run dev:up && mise run test:e2e
 // Signs in with OAuth, creates a vault, adds and edits a login, locks,
 // unlocks with the stored secret key, and fills the login into a page
-// (UNL-01, BEX-03, SEC-07, VLT-01, ITM-01, BEX-01).
+// (UNL-01, BEX-03, SEC-07, VLT-01, ITM-01, BEX-01, SYN-01).
 import { fileURLToPath } from "node:url";
 import { type Browser, type Page, launch } from "puppeteer-core";
 import { fillOnPage, serveLoginPage } from "./fill.ts";
 import { log, sleep, textOf, waitForText } from "./helpers.ts";
+import { editOffline } from "./offline.ts";
 
 const PDS = process.env["ATPROTO_VAULT_PDS_URL"] ?? "http://localhost:2583";
 const CHROME = process.env["CHROME"] ?? "/usr/bin/google-chrome";
@@ -140,7 +141,7 @@ const createVault = async (browser: Browser, extensionId: string): Promise<Page>
   log(`secret key shown (${secretKey.length} characters)`);
   await popup.click("button");
   await waitForText(popup, "Unlocked");
-  await waitForText(popup, "Connected to your PDS");
+  await waitForText(popup, "Synced with your PDS");
   await waitForText(popup, "No logins yet.");
   return popup;
 };
@@ -212,7 +213,7 @@ const lockAndUnlock = async (popup: Page): Promise<void> => {
   });
   await submit(popup, { password: masterPassword });
   await waitForText(popup, "Unlocked");
-  await waitForText(popup, "Connected to your PDS");
+  await waitForText(popup, "Synced with your PDS");
   log(`final popup: ${await popup.evaluate(() => document.body.innerText)}`);
 };
 
@@ -255,6 +256,7 @@ const run = async (browser: Browser, handle: string): Promise<void> => {
   await addLogin(popup, new URL(loginPage.url).origin);
   await lockAndUnlock(popup);
   await editLogin(popup);
+  await editOffline(browser, extensionId, popup);
   await checkSessionSealed(popup);
   await popup.close();
   try {

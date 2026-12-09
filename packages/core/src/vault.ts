@@ -43,8 +43,16 @@ export interface VaultRepository {
   /** Create-only. */
   readonly putEnvelope: (vault: string, envelope: StoredEnvelope) => Promise<void>;
   readonly listRevisions: (vault: string) => Promise<readonly StoredRevision[]>;
-  /** Create-only, under the revision's ID. */
+  /**
+   * Create-only, under the revision's ID. Rejects with `RecordExistsError`
+   * if the repository already holds it.
+   */
   readonly putRevision: (vault: string, revision: StoredRevision) => Promise<void>;
+  /**
+   * A marker that changes whenever the vault's records change, if the
+   * repository offers one. Lets sync skip unchanged vaults.
+   */
+  readonly marker?: (vault: string) => Promise<string | undefined>;
 }
 
 export interface VaultDeps {
@@ -140,8 +148,11 @@ export const openPersonalVault = async (
 ): Promise<OpenVault> =>
   (await openExisting(deps, did, account)) ?? createPersonalVault(deps, did, account);
 
-/** Verifies and decrypts one revision. Only the vault's owner may write it. */
-const readRevision = async (
+/**
+ * Verifies and decrypts one revision. Only the vault's owner may write it.
+ * Rejects with `IntegrityError` if any check fails (SEC-03).
+ */
+export const readRevision = async (
   deps: VaultDeps,
   vault: OpenVault,
   stored: StoredRevision,

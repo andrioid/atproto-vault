@@ -4,28 +4,18 @@
  * the vault. Firefox has no offscreen API; its design (storage.session) is
  * not built yet.
  */
-import { randomBytes } from "@atproto-vault/adapter-web";
 import {
   type AccountDeps,
-  type OpenVault,
   type UnlockedAccount,
-  type VaultDeps,
   cachedKeyStoreRepository,
   createAccount,
   formatSecretKey,
-  listLogins,
-  openPersonalVault,
   parseSecretKey,
   saveLogin,
   unlockAccount,
 } from "@atproto-vault/core";
 import { experimental0 } from "@atproto-vault/crypto";
-import {
-  type PdsSession,
-  createOAuth,
-  spacesKeyStoreRepository,
-  spacesVaultRepository,
-} from "@atproto-vault/atproto";
+import { type PdsSession, createOAuth, spacesKeyStoreRepository } from "@atproto-vault/atproto";
 import { config } from "./config.ts";
 import { matchKind, suggestionsFor } from "./fill/match.ts";
 import {
@@ -40,7 +30,11 @@ import {
   isTrustedSender,
   settle,
 } from "./messages.ts";
+import { VaultSession } from "./vault-session.ts";
 import { SealedSessionStorage, keyStoreCache, lastDid, secretKeys } from "./vault-storage.ts";
+
+/** How long opening the popup waits for a sync before showing the cache. */
+const POPUP_SYNC_WAIT_MS = 3000;
 
 const sessions = new SealedSessionStorage();
 const oauth = createOAuth({
@@ -58,7 +52,7 @@ interface State {
   did: string | undefined;
   pds: PdsSession | undefined;
   account: UnlockedAccount | undefined;
-  vault: OpenVault | undefined;
+  vault: VaultSession | undefined;
 }
 const state: State = { did: undefined, pds: undefined, account: undefined, vault: undefined };
 
@@ -70,24 +64,24 @@ const deps = (): AccountDeps => ({
   ),
 });
 
-const vaultDeps = (pds: PdsSession): VaultDeps => ({
-  suites: [experimental0],
-  vaults: spacesVaultRepository(pds),
-  randomBytes,
-});
+/** Restores the sealed OAuth session if there is none yet; offline is fine. */
+const connect = async (): Promise<PdsSession | undefined> => {
+  if (state.pds === undefined && state.did !== undefined && state.account !== undefined) {
+    try {
+      state.pds = await oauth.restore(state.did);
+    } catch {
+      // Offline, or the session expired: the vault works from the cache (SYN-01).
+    }
+  }
+  return state.pds;
+};
 
-/** Opens the personal vault, creating it on first use (RFC 008). */
-const openVault = async (): Promise<{ deps: VaultDeps; vault: OpenVault }> => {
-  const { pds, account } = state;
-  if (account === undefined) {
+/** The unlocked vault session. */
+const vaultSession = (): VaultSession => {
+  if (state.vault === undefined) {
     throw new Error("Unlock first");
   }
-  if (pds === undefined) {
-    throw new Error("Offline: connect to your PDS to see your logins");
-  }
-  const repository = vaultDeps(pds);
-  state.vault ??= await openPersonalVault(repository, pds.did, account);
-  return { deps: repository, vault: state.vault };
+  return state.vault;
 };
 
 const currentDid = async (): Promise<string | undefined> => {
@@ -103,6 +97,7 @@ const status = async (): Promise<VaultStatus> => {
     hasAccount: did !== undefined && (await deps().keyStores.get(did)) !== undefined,
     hasSecretKey: did !== undefined && (await secretKeys.get(did)) !== undefined,
     unlocked: state.account !== undefined,
+    sync: await state.vault?.status(),
   };
 };
 
@@ -117,13 +112,8 @@ const requireDid = async (): Promise<string> => {
 const onUnlocked = async (did: string, account: UnlockedAccount): Promise<void> => {
   state.account = account;
   await sessions.attach({ suite: account.suite, localKey: account.unlocked.localKey, did });
-  if (state.pds === undefined) {
-    try {
-      state.pds = await oauth.restore(did);
-    } catch {
-      // Restoring the sealed session is for sync; offline is fine (SYN-01).
-    }
-  }
+  state.vault = new VaultSession(did, account, { current: () => state.pds, connect });
+  await connect();
 };
 
 const handlers = {
@@ -146,7 +136,8 @@ const handlers = {
     await secretKeys.set(did, created.secretKey);
     await onUnlocked(did, { unlocked: created.unlocked, suite: created.suite });
     // The first vault comes with the account (RFC 008).
-    await openVault();
+    await vaultSession().vault();
+    void vaultSession().sync();
     return formatSecretKey(created.secretKey);
   },
 
@@ -162,23 +153,25 @@ const handlers = {
     const account = await unlockAccount(deps(), did, { password: request.password, secretKey });
     await secretKeys.set(did, secretKey);
     await onUnlocked(did, account);
+    void vaultSession().sync();
     return status();
   },
 
+  /** Opening the popup syncs first, briefly, then reads the cache. */
   listLogins: async () => {
-    const { deps: opened, vault } = await openVault();
-    return listLogins(opened, vault);
+    await vaultSession().syncWithin(POPUP_SYNC_WAIT_MS);
+    return vaultSession().logins();
   },
 
+  sync: () => vaultSession().sync(),
+
   suggestions: async (request: Extract<KeyHolderRequest, { type: "suggestions" }>) => {
-    const { deps: opened, vault } = await openVault();
-    return suggestionsFor(await listLogins(opened, vault), request.url);
+    return suggestionsFor(await vaultSession().logins(), request.url);
   },
 
   /** Releases a credential only for a page its saved URLs match (BEX-01). */
   credentialForFill: async (request: Extract<KeyHolderRequest, { type: "credentialForFill" }>) => {
-    const { deps: opened, vault } = await openVault();
-    const entry = (await listLogins(opened, vault)).find((item) => item.secret === request.secret);
+    const entry = (await vaultSession().logins()).find((item) => item.secret === request.secret);
     if (
       entry === undefined ||
       !entry.login.urls.some((url) => matchKind(url, request.url) !== undefined)
@@ -195,8 +188,15 @@ const handlers = {
     ) {
       throw new Error("Malformed login");
     }
-    const { deps: opened, vault } = await openVault();
-    return saveLogin(opened, vault, request.login, request.parent);
+    const session = vaultSession();
+    const saved = await saveLogin(
+      session.deps(),
+      await session.vault(),
+      request.login,
+      request.parent,
+    );
+    void session.sync();
+    return saved;
   },
 };
 
@@ -219,6 +219,9 @@ const handle = (request: KeyHolderRequest): Promise<unknown> => {
     }
     case "listLogins": {
       return handlers.listLogins();
+    }
+    case "sync": {
+      return handlers.sync();
     }
     case "saveLogin": {
       return handlers.saveLogin(request);

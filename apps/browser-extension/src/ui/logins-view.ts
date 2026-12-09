@@ -64,11 +64,19 @@ export class LoginsView {
   readonly #slot: HTMLElement;
   readonly #client: VaultClient;
   readonly #showError: (error: unknown) => void;
+  /** Called after each listing, which syncs first. */
+  readonly #afterList: () => void;
 
-  public constructor(slot: HTMLElement, client: VaultClient, showError: (error: unknown) => void) {
+  public constructor(
+    slot: HTMLElement,
+    client: VaultClient,
+    showError: (error: unknown) => void,
+    afterList: () => void,
+  ) {
     this.#slot = slot;
     this.#client = client;
     this.#showError = showError;
+    this.#afterList = afterList;
   }
 
   /** Loads the logins and shows the list. */
@@ -90,6 +98,7 @@ export class LoginsView {
     this.#fillList(list, entries, "");
     const forPage = await this.#suggestionsView();
     this.#slot.replaceChildren(...forPage, labelled("Search logins", search), list, add);
+    this.#afterList();
   };
 
   /** "For this site": the matching logins, each with a Fill button (BEX-01). */

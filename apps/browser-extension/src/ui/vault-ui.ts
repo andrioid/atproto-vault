@@ -4,9 +4,11 @@
  */
 import { element, nextFrame } from "./dom.ts";
 import { LoginsView } from "./logins-view.ts";
+import { syncText } from "./sync-text.ts";
 import type { VaultClient, VaultStatus } from "./vault-client.ts";
 
-export type { VaultClient, VaultStatus } from "./vault-client.ts";
+export type { SyncStatus, VaultClient, VaultStatus } from "./vault-client.ts";
+export { integrityWarning, syncWarning } from "./sync-text.ts";
 
 interface Field {
   readonly name: string;
@@ -134,19 +136,21 @@ class VaultUi {
     lockButton.addEventListener("click", () => {
       this.#client.lock().then(this.refresh).catch(this.showError);
     });
+    const line = element("p", { className: "status" });
+    const warning = element("p", { className: "warning sync-warning" });
+    const showSync = (current: VaultStatus): void => {
+      line.textContent = `Unlocked: ${current.did ?? ""}. ${syncText(current)}`;
+      warning.textContent = current.sync?.warning ?? "";
+    };
+    showSync(status);
     const slot = element("div");
-    new LoginsView(slot, this.#client, this.showError).showList().catch(this.showError);
+    // Listing syncs first, so show the sync state again afterwards.
+    const afterList = (): void => {
+      this.#client.status().then(showSync).catch(this.showError);
+    };
+    new LoginsView(slot, this.#client, this.showError, afterList).showList().catch(this.showError);
     const container = element("div");
-    container.append(
-      element("p", {
-        className: "status",
-        textContent: status.signedIn
-          ? `Unlocked: ${status.did ?? ""}. Connected to your PDS.`
-          : `Unlocked: ${status.did ?? ""}. Offline: not connected to your PDS.`,
-      }),
-      slot,
-      lockButton,
-    );
+    container.append(line, warning, slot, lockButton);
     return container;
   };
 

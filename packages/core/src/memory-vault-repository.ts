@@ -1,12 +1,6 @@
+import { RecordExistsError } from "./errors/record-exists-error.ts";
 import type { StoredEnvelope, StoredRevision, VaultRepository } from "./vault.ts";
-
-/** Raised when a create-only write targets a record that already exists. */
-export class RecordExistsError extends Error {
-  public constructor(what: string) {
-    super(`${what} already exists`);
-    this.name = "RecordExistsError";
-  }
-}
+import type { CachedVault, VaultCacheStore } from "./vault-cache.ts";
 
 /** One vault's records, as an in-memory PDS would hold them. */
 export interface MemoryVault {
@@ -21,7 +15,18 @@ export interface MemoryVaultRepository extends VaultRepository {
    * detect it (SEC-03).
    */
   readonly replaceRevision: (vault: string, id: string, revision: StoredRevision) => void;
+  /** Drops a stored revision, as a malicious or faulty server could (SYN-04). */
+  readonly dropRevision: (vault: string, id: string) => void;
 }
+
+/** Adds `value` under `key` unless present, as a create-only PDS write does. */
+const createOnly = <V>(map: Map<string, V>, key: string, value: V, what: string): Promise<void> => {
+  if (map.has(key)) {
+    return Promise.reject(new RecordExistsError(what));
+  }
+  map.set(key, value);
+  return Promise.resolve();
+};
 
 /**
  * A `VaultRepository` held in memory, for tests and the site's demo. It
@@ -32,6 +37,10 @@ export const memoryVaultRepository = (
   uriFor: (spaceKey: string) => string,
   vaults = new Map<string, MemoryVault>(),
 ): MemoryVaultRepository => {
+  let writes = 0;
+  const changed = (): void => {
+    writes += 1;
+  };
   const vault = (uri: string): MemoryVault => {
     const found = vaults.get(uri);
     if (found === undefined) {
@@ -42,33 +51,39 @@ export const memoryVaultRepository = (
   return {
     vaults,
     listVaults: () => Promise.resolve([...vaults.keys()]),
-    createVault: (spaceKey) => {
+    createVault: async (spaceKey) => {
       const uri = uriFor(spaceKey);
-      if (vaults.has(uri)) {
-        return Promise.reject(new RecordExistsError("Vault"));
-      }
-      vaults.set(uri, { envelopes: new Map(), revisions: new Map() });
-      return Promise.resolve(uri);
+      await createOnly(vaults, uri, { envelopes: new Map(), revisions: new Map() }, "Vault");
+      return uri;
     },
     getEnvelope: (uri, recipient) => Promise.resolve(vault(uri).envelopes.get(recipient)),
-    putEnvelope: (uri, envelope) => {
-      const { envelopes } = vault(uri);
-      if (envelopes.has(envelope.recipient)) {
-        return Promise.reject(new RecordExistsError("Envelope"));
-      }
-      envelopes.set(envelope.recipient, envelope);
-      return Promise.resolve();
-    },
+    putEnvelope: (uri, envelope) =>
+      createOnly(vault(uri).envelopes, envelope.recipient, envelope, "Envelope"),
     replaceRevision: (uri, id, revision) => {
       vault(uri).revisions.set(id, revision);
+      changed();
     },
+    dropRevision: (uri, id) => {
+      vault(uri).revisions.delete(id);
+      changed();
+    },
+    marker: () => Promise.resolve(String(writes)),
     listRevisions: (uri) => Promise.resolve([...vault(uri).revisions.values()]),
-    putRevision: (uri, revision) => {
-      const { revisions } = vault(uri);
-      if (revisions.has(revision.sealed.id)) {
-        return Promise.reject(new RecordExistsError("Revision"));
-      }
-      revisions.set(revision.sealed.id, revision);
+    putRevision: async (uri, revision) => {
+      await createOnly(vault(uri).revisions, revision.sealed.id, revision, "Revision");
+      changed();
+    },
+  };
+};
+
+/** A `VaultCacheStore` held in memory, for tests and the site's demo. */
+export const memoryVaultCacheStore = (): VaultCacheStore => {
+  const vaults = new Map<string, CachedVault>();
+  return {
+    list: () => Promise.resolve([...vaults.values()]),
+    get: (uri) => Promise.resolve(vaults.get(uri)),
+    set: (cached) => {
+      vaults.set(cached.uri, cached);
       return Promise.resolve();
     },
   };

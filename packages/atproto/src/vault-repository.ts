@@ -1,10 +1,11 @@
 /// <reference types="@atcute/atproto" />
 import { Client } from "@atcute/client";
-import type {
-  SealedRevision,
-  StoredEnvelope,
-  StoredRevision,
-  VaultRepository,
+import {
+  RecordExistsError,
+  type SealedRevision,
+  type StoredEnvelope,
+  type StoredRevision,
+  type VaultRepository,
 } from "@atproto-vault/core";
 import {
   KEY_ENVELOPE_COLLECTION,
@@ -77,21 +78,27 @@ const parseRevision = (id: string, value: unknown): StoredRevision => {
   return { secret, parents, author, sealed };
 };
 
-const listVaults = async (account: Account, cursor?: string): Promise<string[]> => {
+interface SpaceView {
+  readonly space: string;
+  /** Changes whenever the account's records in the space change. */
+  readonly repoRev: string | undefined;
+}
+
+const listVaultSpaces = async (account: Account, cursor?: string): Promise<SpaceView[]> => {
   const response = await account.rpc.get("com.atproto.space.listSpaces", {
     params: { spaceType: VAULT_SPACE_TYPE, spaceDid: account.did, limit: PAGE_SIZE, cursor },
   });
   if (!response.ok) {
     throw new PdsError(`listSpaces failed: ${response.status}`);
   }
-  const uris: string[] = [];
+  const views: SpaceView[] = [];
   for (const view of response.data.spaces) {
-    uris.push(view.space);
+    views.push({ space: view.space, repoRev: view.repoRev });
   }
   const next = response.data.cursor;
-  return next === undefined || uris.length === 0
-    ? uris
-    : [...uris, ...(await listVaults(account, next))];
+  return next === undefined || views.length === 0
+    ? views
+    : [...views, ...(await listVaultSpaces(account, next))];
 };
 
 const createVault = async (account: Account, spaceKey: string): Promise<string> => {
@@ -145,6 +152,9 @@ const createRecord = async (
     },
   });
   if (!response.ok) {
+    if (errorName(response.data) === "RecordAlreadyExists") {
+      throw new RecordExistsError(collection);
+    }
     throw new PdsError(`createRecord failed: ${errorName(response.data) ?? response.status}`);
   }
 };
@@ -187,7 +197,9 @@ export const spacesVaultRepository = (session: PdsSession): VaultRepository => {
   }
   const account: Account = { rpc: new Client({ handler: session.handle }), did };
   return {
-    listVaults: () => listVaults(account),
+    listVaults: async () => (await listVaultSpaces(account)).map((view) => view.space),
+    marker: async (uri) =>
+      (await listVaultSpaces(account)).find((view) => view.space === uri)?.repoRev,
     createVault: (spaceKey) => createVault(account, spaceKey),
     getEnvelope: (uri, recipient) => getEnvelope(account, uri, recipient),
     putEnvelope: (uri, stored) =>

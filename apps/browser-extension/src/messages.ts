@@ -24,6 +24,7 @@ export type KeyHolderRequest =
       readonly secretKey: string | undefined;
     }
   | { readonly target: "keyHolder"; readonly type: "listLogins" }
+  | { readonly target: "keyHolder"; readonly type: "sync" }
   | { readonly target: "keyHolder"; readonly type: "suggestions"; readonly url: string }
   | {
       readonly target: "keyHolder";
@@ -104,6 +105,7 @@ export const BACKGROUND_ONLY = new Set([
   "finishSignIn",
   "suggestions",
   "credentialForFill",
+  "sync",
 ]);
 
 /**
@@ -148,13 +150,20 @@ export const replyValue = <T>(
 // Reply values. Message passing drops undefined properties, so a missing
 // property reads as undefined.
 
+const isSyncStatus = (value: unknown): boolean =>
+  isObject(value) &&
+  typeof value["online"] === "boolean" &&
+  typeof value["unsynced"] === "number" &&
+  (value["warning"] === undefined || typeof value["warning"] === "string");
+
 export const isVaultStatus = (value: unknown): value is VaultStatus =>
   isObject(value) &&
   (value["did"] === undefined || typeof value["did"] === "string") &&
   typeof value["signedIn"] === "boolean" &&
   typeof value["hasAccount"] === "boolean" &&
   typeof value["hasSecretKey"] === "boolean" &&
-  typeof value["unlocked"] === "boolean";
+  typeof value["unlocked"] === "boolean" &&
+  (value["sync"] === undefined || isSyncStatus(value["sync"]));
 
 const isStrings = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string");

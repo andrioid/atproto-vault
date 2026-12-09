@@ -19,7 +19,14 @@ import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
     <li>Add a login, then edit it. Each save is a new signed revision; the PDS sees only ciphertext.</li>
     <li>Lock, then unlock with your master password.</li>
     <li>Choose <em>Simulate a new device</em>: unlocking now also needs the secret key.</li>
-    <li>Choose <em>Tamper with a revision</em>: the vault refuses data the server changed.</li>
+    <li>
+      Choose <em>Go offline</em> and edit a login: the edit is kept on this device and uploads when
+      you go back online.
+    </li>
+    <li>
+      Choose <em>Server drops a revision</em> or <em>Server tampers with a revision</em>: the device
+      keeps its own copy and warns you.
+    </li>
   </ol>
 
   <div class="demo">
@@ -31,8 +38,12 @@ import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
     <div class="pds not-content">
       <p><strong>On the stand-in PDS</strong></p>
       <pre id="demo-pds">Nothing yet.</pre>
-      <button id="demo-new-device" type="button">Simulate a new device</button>
-      <button id="demo-tamper" type="button">Tamper with a revision</button>
+      <div class="controls">
+        <button id="demo-online" type="button">Go offline</button>
+        <button id="demo-new-device" type="button">Simulate a new device</button>
+        <button id="demo-drop" type="button">Server drops a revision</button>
+        <button id="demo-tamper" type="button">Server tampers with a revision</button>
+      </div>
     </div>
   </div>
 </StarlightPage>
@@ -45,13 +56,17 @@ import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
   const root = document.querySelector<HTMLElement>("#demo-app");
   const errorLine = document.querySelector<HTMLElement>("#demo-error");
   const pds = document.querySelector<HTMLElement>("#demo-pds");
+  const online = document.querySelector<HTMLButtonElement>("#demo-online");
   const newDevice = document.querySelector<HTMLButtonElement>("#demo-new-device");
+  const drop = document.querySelector<HTMLButtonElement>("#demo-drop");
   const tamper = document.querySelector<HTMLButtonElement>("#demo-tamper");
   if (
     root !== null &&
     errorLine !== null &&
     pds !== null &&
+    online !== null &&
     newDevice !== null &&
+    drop !== null &&
     tamper !== null
   ) {
     const demo = createDemoVault();
@@ -63,24 +78,39 @@ import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
     const showError = (error: unknown): void => {
       errorLine.textContent = error instanceof Error ? error.message : String(error);
     };
-    newDevice.addEventListener("click", () => {
-      demo.newDevice();
+    /** Runs a demo action, then shows the PDS and the popup again. */
+    const act = (action: () => Promise<void>): void => {
       errorLine.textContent = "";
-      refresh().catch(showError);
-    });
-    tamper.addEventListener("click", () => {
-      errorLine.textContent = "";
-      const tamperAndShow = async (): Promise<void> => {
-        const tampered = await demo.tamper();
+      const run = async (): Promise<void> => {
+        await action();
         showPds();
-        if (tampered) {
-          await refresh();
-        } else {
-          showError("Add a login first, then tamper with it.");
-        }
+        await refresh();
       };
-      tamperAndShow().catch(showError);
+      run().catch(showError);
+    };
+    let isOnline = true;
+    online.addEventListener("click", () => {
+      isOnline = !isOnline;
+      online.textContent = isOnline ? "Go offline" : "Go online";
+      act(() => demo.setOnline(isOnline));
     });
+    newDevice.addEventListener("click", () => {
+      act(() => {
+        demo.newDevice();
+        return Promise.resolve();
+      });
+    });
+    const serverAction = (button: HTMLButtonElement, run: () => Promise<boolean>): void => {
+      button.addEventListener("click", () => {
+        act(async () => {
+          if (!(await run())) {
+            throw new Error("Add a login first.");
+          }
+        });
+      });
+    };
+    serverAction(drop, demo.drop);
+    serverAction(tamper, demo.tamper);
   }
 </script>
 
@@ -102,6 +132,11 @@ import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
     flex: 1;
     min-width: 260px;
   }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
   .pds pre {
     font-size: 12px;
     white-space: pre-wrap;
@@ -109,6 +144,9 @@ import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
   }
   .warning {
     color: var(--sl-color-orange);
+    font-size: 12px;
+  }
+  .popup :global(.sync-warning) {
     font-size: 12px;
   }
   .error {

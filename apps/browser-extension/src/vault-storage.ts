@@ -1,9 +1,17 @@
 /**
  * Device-local storage adapters for the key holder.
  */
-import type { CryptoSuite, KeyStoreCache, SealedKeyStore } from "@atproto-vault/core";
+import type {
+  CachedVault,
+  CryptoSuite,
+  KeyStoreCache,
+  SealedKeyStore,
+  StoredEnvelope,
+  StoredRevision,
+  VaultCacheStore,
+} from "@atproto-vault/core";
 import type { SessionStorage } from "@atproto-vault/atproto";
-import { dbDelete, dbGet, dbSet } from "./local-db.ts";
+import { dbDelete, dbGet, dbGetAll, dbSet } from "./local-db.ts";
 
 const isSealedKeyStore = (value: unknown): value is SealedKeyStore =>
   typeof value === "object" &&
@@ -33,6 +41,58 @@ export const secretKeys = {
     return value instanceof Uint8Array ? value : undefined;
   },
   set: (did: string, secretKey: Uint8Array): Promise<void> => dbSet("secretKeys", did, secretKey),
+};
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+const isStrings = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
+const isEnvelope = (value: unknown): value is StoredEnvelope =>
+  isObject(value) &&
+  typeof value["suite"] === "string" &&
+  typeof value["recipient"] === "string" &&
+  value["envelope"] instanceof Uint8Array;
+
+const isRevision = (value: unknown): value is StoredRevision =>
+  isObject(value) &&
+  typeof value["secret"] === "string" &&
+  isStrings(value["parents"]) &&
+  typeof value["author"] === "string" &&
+  isObject(value["sealed"]) &&
+  typeof value["sealed"]["suite"] === "string" &&
+  typeof value["sealed"]["id"] === "string" &&
+  value["sealed"]["ciphertext"] instanceof Uint8Array &&
+  value["sealed"]["signature"] instanceof Uint8Array;
+
+const isCachedVault = (value: unknown): value is CachedVault =>
+  isObject(value) &&
+  typeof value["uri"] === "string" &&
+  isEnvelope(value["envelope"]) &&
+  Array.isArray(value["revisions"]) &&
+  value["revisions"].every((item) => isRevision(item)) &&
+  isStrings(value["unsynced"]) &&
+  (value["marker"] === undefined || typeof value["marker"] === "string");
+
+/**
+ * Cached vaults of `did`'s own account (RFC 005, SYN-01): revisions as stored
+ * on the PDS, encrypted and signed, so safe on disk. Signatures are checked
+ * again on every read.
+ */
+export const vaultCacheFor = (did: string): VaultCacheStore => {
+  const own = `at:space/${did}/`;
+  return {
+    list: async () =>
+      (await dbGetAll("vaults")).filter(
+        (value): value is CachedVault => isCachedVault(value) && value.uri.startsWith(own),
+      ),
+    get: async (uri) => {
+      const value = await dbGet("vaults", uri);
+      return isCachedVault(value) ? value : undefined;
+    },
+    set: (vault) => dbSet("vaults", vault.uri, vault),
+  };
 };
 
 export const lastDid = {

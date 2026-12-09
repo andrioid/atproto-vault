@@ -3,33 +3,50 @@
  * the `experimental-0` suite in the visitor's browser, against an in-memory
  * stand-in for the PDS. Sign-in is simulated, and nothing leaves the page:
  * reloading resets everything. The personal vault comes with the account, as
- * in the extension (RFC 008).
+ * in the extension (RFC 008), and the device keeps its own copy of it, which
+ * syncs with the stand-in PDS (RFC 005).
  */
 import {
   type AccountDeps,
-  AccountExistsError,
-  type KeyStoreRepository,
   type Login,
   type LoginEntry,
   type LoginParent,
+  IntegrityError,
   type MemoryVaultRepository,
   type OpenVault,
   type SealedKeyStore,
   type StoredRevision,
   type UnlockedAccount,
+  type VaultCacheStore,
   type VaultDeps,
+  cachedVaultRepository,
   createAccount,
   formatSecretKey,
   hasAccount,
   listLogins,
+  memoryVaultCacheStore,
   memoryVaultRepository,
   openPersonalVault,
   parseSecretKey,
   saveLogin,
+  syncVault,
   unlockAccount,
 } from "@atproto-vault/core";
 import { experimental0 } from "@atproto-vault/crypto";
-import type { VaultClient, VaultStatus } from "@atproto-vault/browser-extension/ui";
+import {
+  dropFirstRevision,
+  fakeDid,
+  isHandle,
+  memoryPds,
+  tamperFirstRevision,
+} from "./demo-server.ts";
+import {
+  type SyncStatus,
+  type VaultClient,
+  type VaultStatus,
+  integrityWarning,
+  syncWarning,
+} from "@atproto-vault/browser-extension/ui";
 
 /** What the stand-in PDS holds for one account: ciphertext only. */
 export interface StoredAccount {
@@ -52,28 +69,11 @@ export interface DemoVault {
    * server could. Resolves to false if there is nothing to tamper with.
    */
   readonly tamper: () => Promise<boolean>;
+  /** Has the stand-in PDS drop a stored revision (SYN-04). */
+  readonly drop: () => Promise<boolean>;
+  /** Cuts or restores this device's connection to the stand-in PDS. */
+  readonly setOnline: (online: boolean) => Promise<void>;
 }
-
-/** A fake but well-formed `did:plc` identifier. */
-const fakeDid = (): string => {
-  const alphabet = "abcdefghijklmnopqrstuvwxyz234567";
-  const bytes = crypto.getRandomValues(new Uint8Array(24));
-  return `did:plc:${Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("")}`;
-};
-
-const memoryPds = (keyStores: Map<string, SealedKeyStore>): KeyStoreRepository => ({
-  get: (did) => Promise.resolve(keyStores.get(did)),
-  put: (did, sealed) => {
-    if (keyStores.has(did)) {
-      return Promise.reject(new AccountExistsError());
-    }
-    keyStores.set(did, sealed);
-    return Promise.resolve();
-  },
-});
-
-const isHandle = (identifier: string): boolean =>
-  /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/iu.test(identifier);
 
 /** One visitor's demo: a device (secret keys, lock state) and the stand-in PDS. */
 class Demo implements VaultClient {
@@ -82,6 +82,10 @@ class Demo implements VaultClient {
   readonly #secretKeys = new Map<string, Uint8Array>();
   readonly #dids = new Map<string, string>();
   readonly #vaultRepositories = new Map<string, MemoryVaultRepository>();
+  /** This device's copy of each account's vault. */
+  readonly #caches = new Map<string, VaultCacheStore>();
+  #online = true;
+  #warning: string | undefined;
   #did: string | undefined;
   #account: UnlockedAccount | undefined;
   #vault: OpenVault | undefined;
@@ -92,6 +96,7 @@ class Demo implements VaultClient {
     hasAccount: this.#did !== undefined && (await hasAccount(this.#deps, this.#did)),
     hasSecretKey: this.#did !== undefined && this.#secretKeys.has(this.#did),
     unlocked: this.#account !== undefined,
+    sync: await this.#syncStatus(),
   });
 
   public readonly signIn = (identifier: string): Promise<VaultStatus> => {
@@ -136,6 +141,7 @@ class Demo implements VaultClient {
   };
 
   public readonly listLogins = async (): Promise<readonly LoginEntry[]> => {
+    await this.#sync();
     const { deps, vault } = await this.#openVault();
     return listLogins(deps, vault);
   };
@@ -145,7 +151,9 @@ class Demo implements VaultClient {
     parent: LoginParent | undefined,
   ): Promise<LoginEntry> => {
     const { deps, vault } = await this.#openVault();
-    return saveLogin(deps, vault, login, parent);
+    const saved = await saveLogin(deps, vault, login, parent);
+    await this.#sync();
+    return saved;
   };
 
   public readonly stored = (): readonly StoredAccount[] =>
@@ -162,29 +170,62 @@ class Demo implements VaultClient {
 
   public readonly newDevice = (): void => {
     this.#secretKeys.clear();
+    this.#caches.clear();
     this.#lockNow();
   };
 
-  public readonly tamper = async (): Promise<boolean> => {
-    const did = this.#requireDid();
-    const repository = this.#vaultRepository(did);
-    const [uri] = await repository.listVaults();
-    const [revision] = uri === undefined ? [] : await repository.listRevisions(uri);
-    if (uri === undefined || revision === undefined) {
-      return false;
-    }
-    const ciphertext = revision.sealed.ciphertext.slice();
-    ciphertext[ciphertext.length - 1] = (ciphertext.at(-1) ?? 0) ^ 1;
-    repository.replaceRevision(uri, revision.sealed.id, {
-      ...revision,
-      sealed: { ...revision.sealed, ciphertext },
-    });
-    return true;
+  public readonly setOnline = async (online: boolean): Promise<void> => {
+    this.#online = online;
+    await this.#sync();
   };
+
+  public readonly drop = (): Promise<boolean> =>
+    dropFirstRevision(this.#vaultRepository(this.#requireDid()));
+
+  public readonly tamper = (): Promise<boolean> =>
+    tamperFirstRevision(this.#vaultRepository(this.#requireDid()));
 
   readonly #lockNow = (): void => {
     this.#account = undefined;
     this.#vault = undefined;
+    this.#warning = undefined;
+  };
+
+  readonly #cache = (did: string): VaultCacheStore => {
+    const existing = this.#caches.get(did);
+    if (existing !== undefined) {
+      return existing;
+    }
+    const created = memoryVaultCacheStore();
+    this.#caches.set(did, created);
+    return created;
+  };
+
+  /** Syncs the device's copy with the stand-in PDS, if online and unlocked. */
+  readonly #sync = async (): Promise<void> => {
+    if (!this.#online || this.#account === undefined) {
+      return;
+    }
+    const did = this.#requireDid();
+    const { deps, vault } = await this.#openVault();
+    try {
+      const report = await syncVault(deps, this.#cache(did), this.#vaultRepository(did), vault);
+      this.#warning = syncWarning(report) ?? this.#warning;
+    } catch (error) {
+      if (!(error instanceof IntegrityError)) {
+        throw error;
+      }
+      this.#warning = integrityWarning(error);
+    }
+  };
+
+  readonly #syncStatus = async (): Promise<SyncStatus | undefined> => {
+    if (this.#account === undefined || this.#did === undefined) {
+      return undefined;
+    }
+    const cached =
+      this.#vault === undefined ? undefined : await this.#cache(this.#did).get(this.#vault.uri);
+    return { online: this.#online, unsynced: cached?.unsynced.length ?? 0, warning: this.#warning };
   };
 
   readonly #vaultRepository = (did: string): MemoryVaultRepository => {
@@ -207,7 +248,10 @@ class Demo implements VaultClient {
     }
     const deps: VaultDeps = {
       suites: [experimental0],
-      vaults: this.#vaultRepository(did),
+      vaults: cachedVaultRepository(
+        this.#cache(did),
+        this.#online ? this.#vaultRepository(did) : undefined,
+      ),
       randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
     };
     this.#vault ??= await openPersonalVault(deps, did, this.#account);
@@ -224,5 +268,12 @@ class Demo implements VaultClient {
 
 export const createDemoVault = (): DemoVault => {
   const demo = new Demo();
-  return { client: demo, stored: demo.stored, newDevice: demo.newDevice, tamper: demo.tamper };
+  return {
+    client: demo,
+    stored: demo.stored,
+    newDevice: demo.newDevice,
+    tamper: demo.tamper,
+    drop: demo.drop,
+    setOnline: demo.setOnline,
+  };
 };

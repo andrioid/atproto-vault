@@ -144,6 +144,28 @@ chrome.commands.onCommand.addListener((command) => {
   }
 });
 
+/** Sync interval while unlocked (RFC 005): fixed, not a setting (UX-01). */
+const SYNC_MINUTES = 5;
+const SYNC_ALARM = "sync";
+
+/** Asks the key holder to sync, if it exists; never creates it. */
+const syncIfUnlocked = async (): Promise<void> => {
+  try {
+    if (await chrome.offscreen.hasDocument()) {
+      await chrome.runtime.sendMessage({ target: "keyHolder", type: "sync" });
+    }
+  } catch {
+    // Locked, or the key holder is closing: nothing to sync.
+  }
+};
+
+void chrome.alarms.create(SYNC_ALARM, { periodInMinutes: SYNC_MINUTES });
+chrome.alarms.onAlarm.addListener((alarm: Readonly<chrome.alarms.Alarm>) => {
+  if (alarm.name === SYNC_ALARM) {
+    void syncIfUnlocked();
+  }
+});
+
 chrome.idle.setDetectionInterval(AUTO_LOCK_IDLE_SECONDS);
 chrome.idle.onStateChanged.addListener((idleState) => {
   if (idleState !== "active") {
