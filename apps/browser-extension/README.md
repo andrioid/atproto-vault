@@ -22,18 +22,34 @@ a handle on the local PDS, such as one created with
 
 Without `dev.config.json`, `ext:build` makes a production build.
 
+## Preview (sideloading)
+
+Until the Chrome Web Store listing exists, testers load a preview build
+unpacked. Its manifest key fixes its ID (`clmgodbaijimggkjanamkpikbfafbkal`),
+which the published client metadata already allows.
+
+1. `mise run ext:preview` writes `atproto-vault-preview-<version>.zip`.
+2. Testers unzip it, open `chrome://extensions`, turn on developer mode, and
+   click "Load unpacked" on the unzipped folder.
+
+Sign-in needs a PDS that supports Spaces (`com.atproto.space.*`).
+
 ## Publishing (Chrome Web Store)
 
 The production client ID is `https://vault.scrolls.org/oauth-client-metadata.json`
-(RFC 008). Its redirect URI needs the extension ID, which the store assigns.
+(RFC 008). Its redirect URIs need the extension IDs: the preview build's is
+fixed, and the store assigns its own.
 
 1. `mise run ext:package` builds into `dist-production/` and writes
    `atproto-vault-<version>.zip`.
 2. Upload the zip to the Chrome Web Store and note the extension ID.
-3. `mise run ext:metadata -- <extension-id>` writes
-   `site/public/oauth-client-metadata.json`. Commit it; the site deploys it.
+3. `mise run ext:metadata -- <extension-id>` rewrites
+   `site/public/oauth-client-metadata.json` to allow both IDs. Commit it; the
+   site deploys it.
 
-Sign-in fails until step 3 is live. Later releases repeat steps 1 and 2 only.
+Store installs can't sign in until step 3 is live. Later releases repeat steps
+1 and 2 only. Preview and store installs are separate extensions with separate
+local data.
 
 ## Files
 

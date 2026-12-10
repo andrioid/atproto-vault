@@ -82,8 +82,13 @@ description = "Production build of the extension, zipped for the Chrome Web Stor
 dir = "apps/browser-extension"
 run = ["node scripts/build.ts --production", "node scripts/package.ts"]
 
+[tasks."ext:preview"]
+description = "Preview build of the extension with a fixed ID, zipped for testers to load unpacked"
+dir = "apps/browser-extension"
+run = ["node scripts/build.ts --preview", "node scripts/package.ts --preview"]
+
 [tasks."ext:metadata"]
-description = "Write the production OAuth client metadata into the site: mise run ext:metadata -- <extension-id>"
+description = "Write the production OAuth client metadata into the site (preview ID, plus the store ID if given): mise run ext:metadata [-- <extension-id>]"
 dir = "apps/browser-extension"
 run = "node scripts/client-metadata.ts"
 

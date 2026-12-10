@@ -3,18 +3,22 @@
 //   node scripts/build.ts               development build into dist/ if
 //                                       dev.config.json exists, else production
 //   node scripts/build.ts --production  production build into dist-production/
+//   node scripts/build.ts --preview     production build with a fixed ID, for
+//                                       sideloading, into dist-preview/
 //
 // A development build (dev.config.json from `mise run dev:setup`) targets the
 // local PDS: it pins the extension ID with a manifest key, allows the local
 // http: PDS, and grants host access to localhost. A production build uses
 // scripts/production.ts and has no manifest key: the Chrome Web Store assigns
-// the ID.
+// the ID. A preview build is a production build whose manifest key pins the
+// ID, so testers can load it unpacked and sign in before the store listing
+// exists.
 import { existsSync } from "node:fs";
 import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import type { VaultConfig } from "../src/config.ts";
-import { PRODUCTION_CONFIG } from "./production.ts";
+import { PREVIEW_MANIFEST_KEY, PRODUCTION_CONFIG } from "./production.ts";
 
 interface DevConfig {
   readonly manifestKey: string;
@@ -24,8 +28,10 @@ interface DevConfig {
 }
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const production = process.argv.includes("--production");
-const outdir = production ? `${root}dist-production` : `${root}dist`;
+const preview = process.argv.includes("--preview");
+const production = preview || process.argv.includes("--production");
+const outdirName = production ? "dist-production" : "dist";
+const outdir = `${root}${preview ? "dist-preview" : outdirName}`;
 const devConfigPath = `${root}dev.config.json`;
 
 const parseDevConfig = (text: string): DevConfig => {
@@ -94,7 +100,10 @@ const devManifest =
         key: dev.manifestKey,
         host_permissions: ["http://localhost/*"],
       };
+const previewManifest = preview
+  ? { name: "atproto-vault (preview)", key: PREVIEW_MANIFEST_KEY }
+  : {};
 await writeFile(
   `${outdir}/manifest.json`,
-  `${JSON.stringify({ ...manifest, ...devManifest }, undefined, 2)}\n`,
+  `${JSON.stringify({ ...manifest, ...devManifest, ...previewManifest }, undefined, 2)}\n`,
 );

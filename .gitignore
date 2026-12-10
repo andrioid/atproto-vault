@@ -10,4 +10,5 @@ dev/.local/
 dev/client-meta/public/
 apps/browser-extension/dev.config.json
 apps/browser-extension/dist-production/
+apps/browser-extension/dist-preview/
 apps/browser-extension/*.zip

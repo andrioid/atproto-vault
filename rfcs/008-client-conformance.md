@@ -129,6 +129,12 @@ ATProto session (browser extension):
   `chromiumapp.org` redirect URI) is generated and published only after the
   first upload. Development builds pin their own ID with a manifest key and
   use the local client metadata server.
+- Until the store listing exists, testers sideload a preview build: the
+  production build with a manifest key that pins its ID, which the published
+  metadata lists as a second redirect URI. Only the public key is kept;
+  loading unpacked doesn't need the private one. Anyone can load an unpacked
+  extension with the same key, but only into their own browser, where an
+  unpacked extension of their choosing could do worse anyway.
 - The extension resolves handles itself, with no resolver service of ours:
   DNS `_atproto` TXT records over DNS-over-HTTPS (Cloudflare,
   `cloudflare-dns.com`) raced against HTTPS `/.well-known/atproto-did`. DIDs
