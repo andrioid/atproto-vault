@@ -1,6 +1,6 @@
 /**
  * The unlocked vault: a searchable list of logins and an editor (ITM-01,
- * RFC 008: logins are managed in the popup in milestone 1).
+ * ITM-04; RFC 008: logins are managed in the popup in milestone 1).
  */
 import { element } from "./dom.ts";
 import type { Login, LoginEntry, Suggestion, VaultClient } from "./vault-client.ts";
@@ -179,6 +179,9 @@ export class LoginsView {
       this.showList().catch(this.#showError);
     });
     form.append(...editorFields(entry?.login ?? emptyLogin), save, cancel);
+    if (entry !== undefined) {
+      form.append(this.#deleteControl(entry));
+    }
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       this.#showError("");
@@ -197,5 +200,37 @@ export class LoginsView {
         });
     });
     this.#slot.replaceChildren(form);
+  };
+
+  /** Delete, then a confirmation, since a deletion removes all history. */
+  readonly #deleteControl = (entry: LoginEntry): Node => {
+    const slot = element("div", { className: "delete" });
+    const start = element("button", { type: "button", textContent: "Delete" });
+    start.addEventListener("click", () => {
+      const confirm = element("button", { type: "button", textContent: "Delete login" });
+      const keep = element("button", { type: "button", textContent: "Keep" });
+      keep.addEventListener("click", () => {
+        slot.replaceChildren(start);
+      });
+      confirm.addEventListener("click", () => {
+        this.#showError("");
+        confirm.disabled = true;
+        confirm.textContent = "Deleting…";
+        this.#client
+          .deleteLogin({ secret: entry.secret, revision: entry.revision })
+          .then(this.showList)
+          .catch((error: unknown) => {
+            this.#showError(error);
+            slot.replaceChildren(start);
+          });
+      });
+      slot.replaceChildren(
+        element("p", { textContent: `Delete ${entry.login.title} and its history?` }),
+        confirm,
+        keep,
+      );
+    });
+    slot.append(start);
+    return slot;
   };
 }

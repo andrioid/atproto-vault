@@ -21,6 +21,7 @@ import {
   type VaultDeps,
   cachedVaultRepository,
   createAccount,
+  deleteLogin,
   formatSecretKey,
   hasAccount,
   listLogins,
@@ -154,6 +155,12 @@ class Demo implements VaultClient {
     const saved = await saveLogin(deps, vault, login, parent);
     await this.#sync();
     return saved;
+  };
+
+  public readonly deleteLogin = async (parent: LoginParent): Promise<void> => {
+    const { deps, vault } = await this.#openVault();
+    await deleteLogin(deps, vault, parent);
+    await this.#sync();
   };
 
   public readonly stored = (): readonly StoredAccount[] =>

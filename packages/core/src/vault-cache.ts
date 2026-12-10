@@ -4,16 +4,18 @@
  * The cache holds the vault's key envelope and every revision the device has
  * seen, as stored on the PDS: encrypted and signed, not sealed again. Reads
  * come from the cache. Saves go to the cache first and are uploaded when the
- * PDS is reachable; `syncVault` exchanges what each side is missing.
+ * PDS is reachable; `syncVault` exchanges what each side is missing and
+ * removes the history of deleted secrets from both (ITM-04).
  */
 import { RecordExistsError } from "./errors/record-exists-error.ts";
+import { deletedHistory } from "./heads.ts";
 import {
   type OpenVault,
   type StoredEnvelope,
   type StoredRevision,
   type VaultDeps,
   type VaultRepository,
-  readRevision,
+  readRevisions,
 } from "./vault.ts";
 
 /** One cached vault. */
@@ -47,6 +49,8 @@ export interface SyncReport {
    */
   readonly missing: number;
   readonly altered: number;
+  /** Revisions removed because their secret was deleted (ITM-04). */
+  readonly removed: number;
 }
 
 /** Uploads a revision; one the PDS already holds counts as uploaded. */
@@ -141,6 +145,17 @@ export const cachedVaultRepository = (
   },
   listRevisions: async (uri) => (await requireCached(store, uri)).revisions,
   putRevision: (uri, revision) => putCachedRevision(store, remote, uri, revision),
+  // Only from the device: the next sync removes it from the PDS, after
+  // uploading the deletion, so the PDS never holds a deleted secret's
+  // history without the deletion that explains its absence.
+  deleteRevision: async (uri, id) => {
+    const cached = await requireCached(store, uri);
+    await store.set({
+      ...cached,
+      revisions: cached.revisions.filter((revision) => revision.sealed.id !== id),
+      unsynced: cached.unsynced.filter((item) => item !== id),
+    });
+  },
 });
 
 const sameContent = (a: StoredRevision, b: StoredRevision): boolean =>
@@ -153,13 +168,60 @@ const sameContent = (a: StoredRevision, b: StoredRevision): boolean =>
   a.sealed.signature.length === b.sealed.signature.length &&
   a.sealed.signature.every((byte, index) => byte === b.sealed.signature[index]);
 
-const NOTHING: SyncReport = { downloaded: 0, uploaded: 0, missing: 0, altered: 0 };
+const NOTHING: SyncReport = { downloaded: 0, uploaded: 0, missing: 0, altered: 0, removed: 0 };
+
+interface Comparison {
+  readonly toUpload: readonly StoredRevision[];
+  readonly missing: number;
+  readonly altered: number;
+}
+
+/** Compares the cache with what the PDS serves, ignoring deleted history. */
+const compare = (
+  cached: CachedVault,
+  onServer: ReadonlyMap<string, StoredRevision>,
+  history: ReadonlySet<string>,
+): Comparison => {
+  const unsynced = new Set(cached.unsynced);
+  let missing = 0;
+  let altered = 0;
+  const toUpload: StoredRevision[] = [];
+  for (const revision of cached.revisions.filter((item) => !history.has(item.sealed.id))) {
+    const served = onServer.get(revision.sealed.id);
+    if (served === undefined) {
+      missing += unsynced.has(revision.sealed.id) ? 0 : 1;
+      toUpload.push(revision);
+    } else if (!sameContent(served, revision)) {
+      altered += 1;
+    }
+  }
+  return { toUpload, missing, altered };
+};
+
+/**
+ * Uploads revisions in the order they were written, then removes deleted
+ * history: only after the deletions that explain its absence are uploaded.
+ */
+const push = async (
+  remote: VaultRepository,
+  uri: string,
+  toUpload: readonly StoredRevision[],
+  toRemove: readonly string[],
+): Promise<void> => {
+  for (const revision of toUpload) {
+    // oxlint-disable-next-line no-await-in-loop
+    await upload(remote, uri, revision);
+  }
+  await Promise.all(toRemove.map((id) => remote.deleteRevision(uri, id)));
+};
 
 /**
  * Exchanges revisions between the device's cache and the PDS (RFC 005).
  * New revisions from the PDS are verified before they enter the cache; if
  * any fails, the sync rejects with `IntegrityError` and the cache is left
- * as it was. Cached revisions the PDS lacks are uploaded.
+ * as it was. Cached revisions the PDS lacks are uploaded. Revisions of
+ * deleted secrets, other than the deletion, are removed from both sides
+ * (ITM-04); the PDS lacking them doesn't count as missing.
  */
 export const syncVault = async (
   deps: VaultDeps,
@@ -176,38 +238,36 @@ export const syncVault = async (
   const onServer = new Map(remoteRevisions.map((revision) => [revision.sealed.id, revision]));
   const known = new Set(cached.revisions.map((revision) => revision.sealed.id));
   const incoming = remoteRevisions.filter((revision) => !known.has(revision.sealed.id));
-  await Promise.all(incoming.map((revision) => readRevision(deps, vault, revision)));
+  const all = [...cached.revisions, ...incoming];
+  const history = deletedHistory(all, await readRevisions(deps, vault, all));
 
-  const unsynced = new Set(cached.unsynced);
-  let missing = 0;
-  let altered = 0;
-  const toUpload: StoredRevision[] = [];
-  for (const revision of cached.revisions) {
-    const served = onServer.get(revision.sealed.id);
-    if (served === undefined) {
-      missing += unsynced.has(revision.sealed.id) ? 0 : 1;
-      toUpload.push(revision);
-    } else if (!sameContent(served, revision)) {
-      altered += 1;
-    }
-  }
-  // Sequential uploads keep the order revisions were written in.
-  for (const revision of toUpload) {
-    // oxlint-disable-next-line no-await-in-loop
-    await upload(remote, vault.uri, revision);
-  }
+  const { toUpload, missing, altered } = compare(cached, onServer, history);
+  await push(
+    remote,
+    vault.uri,
+    toUpload,
+    [...history].filter((id) => onServer.has(id)),
+  );
+
   // Saves may have landed while syncing: merge into the latest cache state.
   const latest = await requireCached(store, vault.uri);
   const latestIds = new Set(latest.revisions.map((revision) => revision.sealed.id));
   const uploaded = new Set(toUpload.map((revision) => revision.sealed.id));
+  const kept = (id: string): boolean => !history.has(id);
   await store.set({
     ...latest,
     revisions: [
       ...latest.revisions,
       ...incoming.filter((revision) => !latestIds.has(revision.sealed.id)),
-    ],
-    unsynced: latest.unsynced.filter((id) => !uploaded.has(id) && !onServer.has(id)),
+    ].filter((revision) => kept(revision.sealed.id)),
+    unsynced: latest.unsynced.filter((id) => kept(id) && !uploaded.has(id) && !onServer.has(id)),
     marker: await remote.marker?.(vault.uri),
   });
-  return { downloaded: incoming.length, uploaded: toUpload.length, missing, altered };
+  return {
+    downloaded: incoming.filter((revision) => kept(revision.sealed.id)).length,
+    uploaded: toUpload.length,
+    missing,
+    altered,
+    removed: history.size,
+  };
 };

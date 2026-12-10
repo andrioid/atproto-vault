@@ -52,6 +52,8 @@ export interface VaultClient {
   readonly listLogins: () => Promise<readonly LoginEntry[]>;
   /** Adds a login, or edits one when `parent` names it (ITM-01). */
   readonly saveLogin: (login: Login, parent: LoginParent | undefined) => Promise<LoginEntry>;
+  /** Deletes a login and its history (ITM-04). */
+  readonly deleteLogin: (parent: LoginParent) => Promise<void>;
   /**
    * Logins for the page in the current tab, exact matches first. Absent where
    * there is no page to fill, such as the site's demo.

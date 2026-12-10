@@ -1,7 +1,8 @@
 /**
  * The login item (ITM-01): what a revision of a login secret contains once
  * decrypted. Encoded as JSON inside the revision's ciphertext, so the PDS sees
- * none of it.
+ * none of it. A deletion (ITM-04) is a revision too, whose content says only
+ * that the secret was deleted and when (RFC 005).
  */
 import { utf8Decode, utf8Encode } from "./encoding.ts";
 import { IntegrityError } from "./errors/integrity-error.ts";
@@ -52,25 +53,47 @@ export const encodeLogin = (content: LoginContent): Uint8Array =>
     }),
   );
 
-/** Parses a decrypted login. Its signature was already checked. */
-export const decodeLogin = (bytes: Uint8Array): LoginContent => {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(utf8Decode(bytes));
-  } catch {
-    throw new IntegrityError("login content");
-  }
+/** A deletion's content: when its author deleted the secret (client clock). */
+export interface DeletionContent {
+  readonly deleted: true;
+  readonly updatedAt: string;
+}
+
+/** What a revision holds once decrypted: a login, or its deletion. */
+export type RevisionContent = LoginContent | DeletionContent;
+
+export const encodeDeletion = (updatedAt: string): Uint8Array =>
+  utf8Encode(JSON.stringify({ type: "deleted", updatedAt }));
+
+const parseContent = (parsed: unknown): RevisionContent | undefined => {
   if (
     typeof parsed !== "object" ||
     parsed === null ||
     !("type" in parsed) ||
-    parsed.type !== "login" ||
     !("updatedAt" in parsed) ||
-    typeof parsed.updatedAt !== "string" ||
-    !("login" in parsed) ||
-    !isLogin(parsed.login)
+    typeof parsed.updatedAt !== "string"
   ) {
-    throw new IntegrityError("login content");
+    return undefined;
   }
-  return { login: parsed.login, updatedAt: parsed.updatedAt };
+  if (parsed.type === "deleted") {
+    return { deleted: true, updatedAt: parsed.updatedAt };
+  }
+  return parsed.type === "login" && "login" in parsed && isLogin(parsed.login)
+    ? { login: parsed.login, updatedAt: parsed.updatedAt }
+    : undefined;
+};
+
+/** Parses a decrypted revision. Its signature was already checked. */
+export const decodeContent = (bytes: Uint8Array): RevisionContent => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(utf8Decode(bytes));
+  } catch {
+    throw new IntegrityError("revision content");
+  }
+  const content = parseContent(parsed);
+  if (content === undefined) {
+    throw new IntegrityError("revision content");
+  }
+  return content;
 };

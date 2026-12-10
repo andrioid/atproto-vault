@@ -1,5 +1,5 @@
 // Offline use and sync through the device cache (RFC 005: SYN-01, SYN-02,
-// SYN-04, SEC-03).
+// SYN-04, SEC-03, ITM-04).
 import { describe, expect, test } from "vitest";
 import { experimental0 } from "@atproto-vault/crypto";
 import {
@@ -14,6 +14,7 @@ import {
   type VaultRepository,
   cachedVaultRepository,
   createAccount,
+  deleteLogin,
   listLogins,
   memoryVaultCacheStore,
   memoryVaultRepository,
@@ -42,6 +43,7 @@ const network = (pds: VaultRepository): VaultRepository & { online: boolean } =>
     putEnvelope: call(pds.putEnvelope),
     listRevisions: call(pds.listRevisions),
     putRevision: call(pds.putRevision),
+    deleteRevision: call(pds.deleteRevision),
     marker: call(async (uri: string) => {
       const marker = await pds.marker?.(uri);
       return marker;
@@ -133,7 +135,13 @@ describe("SYN-02: another device's edits", () => {
     remote.online = false;
     await expect(laptop.sync()).rejects.toThrow("Failed to fetch");
     remote.online = true;
-    expect(await laptop.sync()).toEqual({ downloaded: 0, uploaded: 0, missing: 0, altered: 0 });
+    expect(await laptop.sync()).toEqual({
+      downloaded: 0,
+      uploaded: 0,
+      missing: 0,
+      altered: 0,
+      removed: 0,
+    });
   });
 });
 
@@ -170,5 +178,52 @@ describe("SYN-04: a server that drops or changes data", () => {
 
     await expect(laptop.sync()).rejects.toThrow(IntegrityError);
     expect(await passwords(laptop)).toEqual([]);
+  });
+});
+
+describe("ITM-04: deleting through the cache", () => {
+  test("an offline delete hides the login at once; sync removes its history everywhere", async () => {
+    const { pds, remote, account } = await setup();
+    const laptop = await device(account, remote);
+    const phone = await device(account, remote);
+    const first = await saveLogin(laptop.deps, laptop.vault, login);
+    const saved = await saveLogin(laptop.deps, laptop.vault, { ...login, password: "two" }, first);
+    await phone.sync();
+
+    remote.online = false;
+    await deleteLogin(laptop.deps, laptop.vault, saved);
+    expect(await passwords(laptop)).toEqual([]);
+    expect(await laptop.deps.vaults.listRevisions(laptop.vault.uri)).toHaveLength(1);
+
+    remote.online = true;
+    expect(await laptop.sync()).toMatchObject({ uploaded: 1, removed: 2, missing: 0 });
+    expect(await pds.listRevisions(laptop.vault.uri)).toHaveLength(1);
+    expect(await phone.sync()).toMatchObject({ downloaded: 1, removed: 2, missing: 0 });
+    expect(await passwords(phone)).toEqual([]);
+    expect(await phone.deps.vaults.listRevisions(phone.vault.uri)).toHaveLength(1);
+  });
+
+  test("SYN-04: a server that drops the deletion gets it back; the login stays deleted", async () => {
+    const { pds, remote, account } = await setup();
+    const laptop = await device(account, remote);
+    const saved = await saveLogin(laptop.deps, laptop.vault, login);
+    await deleteLogin(laptop.deps, laptop.vault, saved);
+    await laptop.sync();
+    const deletion = await firstStored(pds, laptop.vault.uri);
+    pds.dropRevision(laptop.vault.uri, deletion.sealed.id);
+
+    expect(await laptop.sync()).toMatchObject({ missing: 1, uploaded: 1 });
+    expect(await pds.listRevisions(laptop.vault.uri)).toHaveLength(1);
+    expect(await passwords(laptop)).toEqual([]);
+  });
+
+  test("SYN-04: a device that never saw the deletion re-uploads a login the server dropped", async () => {
+    const { pds, remote, account } = await setup();
+    const laptop = await device(account, remote);
+    const saved = await saveLogin(laptop.deps, laptop.vault, login);
+    pds.dropRevision(laptop.vault.uri, saved.revision);
+
+    expect(await laptop.sync()).toMatchObject({ missing: 1, removed: 0 });
+    expect(await passwords(laptop)).toEqual(["one"]);
   });
 });

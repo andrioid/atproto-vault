@@ -159,6 +159,21 @@ const createRecord = async (
   }
 };
 
+/** Deletes a revision; one already gone counts as deleted. */
+const deleteRevision = async (account: Account, uri: string, rkey: string): Promise<void> => {
+  const response = await account.rpc.post("com.atproto.space.deleteRecord", {
+    input: {
+      space: vaultRef(account, uri),
+      repo: account.did,
+      collection: REVISION_COLLECTION,
+      rkey,
+    },
+  });
+  if (!response.ok) {
+    throw new PdsError(`deleteRecord failed: ${errorName(response.data) ?? response.status}`);
+  }
+};
+
 const listRevisions = async (
   account: Account,
   uri: string,
@@ -188,7 +203,8 @@ const listRevisions = async (
 
 /**
  * Stores the user's vaults as private Spaces on their PDS (RFC 004, PRV-03).
- * Every write is create-only: revisions are immutable (RFC 005).
+ * Every write is create-only: revisions are immutable (RFC 005). The only
+ * other change is deleting a deleted secret's history (ITM-04).
  */
 export const spacesVaultRepository = (session: PdsSession): VaultRepository => {
   const { did } = session;
@@ -218,5 +234,6 @@ export const spacesVaultRepository = (session: PdsSession): VaultRepository => {
         ciphertext: encodeBytes(revision.sealed.ciphertext),
         signature: encodeBytes(revision.sealed.signature),
       }),
+    deleteRevision: (uri, id) => deleteRevision(account, uri, id),
   };
 };

@@ -1,10 +1,11 @@
 // End-to-end check in Chrome against the local PDS:
 //   mise run dev:up && mise run test:e2e
 // Signs in with OAuth, creates a vault, adds and edits a login, locks,
-// unlocks with the stored secret key, and fills the login into a page
-// (UNL-01, BEX-03, SEC-07, VLT-01, ITM-01, BEX-01, SYN-01).
+// unlocks with the stored secret key, fills the login into a page, and
+// deletes it (UNL-01, BEX-03, SEC-07, VLT-01, ITM-01, BEX-01, SYN-01, ITM-04).
 import { fileURLToPath } from "node:url";
 import { type Browser, type Page, launch } from "puppeteer-core";
+import { deleteLogin } from "./delete.ts";
 import { fillOnPage, serveLoginPage } from "./fill.ts";
 import { log, sleep, textOf, waitForText } from "./helpers.ts";
 import { editOffline } from "./offline.ts";
@@ -267,6 +268,8 @@ const run = async (browser: Browser, handle: string): Promise<void> => {
   } finally {
     loginPage.close();
   }
+  const again = await openPopup(browser, extensionId);
+  await deleteLogin(again, { pds: PDS, identifier: handle, password: accountPassword });
 };
 
 const account = await createPdsAccount();

@@ -42,6 +42,7 @@ const client: VaultClient = {
   listLogins: () => send({ target: "keyHolder", type: "listLogins" }, isLoginEntries),
   saveLogin: (login, parent) =>
     send({ target: "keyHolder", type: "saveLogin", login, parent }, isLoginEntry),
+  deleteLogin: (parent) => send({ target: "keyHolder", type: "deleteLogin", parent }, isUndefined),
   suggestions: async () => {
     const found = await send({ target: "background", type: "pageSuggestions" }, isPageSuggestions);
     shownPage = found?.page;

@@ -37,7 +37,8 @@ export type KeyHolderRequest =
       readonly type: "saveLogin";
       readonly login: Login;
       readonly parent: LoginParent | undefined;
-    };
+    }
+  | { readonly target: "keyHolder"; readonly type: "deleteLogin"; readonly parent: LoginParent };
 
 export type BackgroundRequest =
   | { readonly target: "background"; readonly type: "signIn"; readonly identifier: string }

@@ -6,14 +6,16 @@
  * revisions and is signed by its author. A secret's current content is its
  * head: a revision no other revision names as a parent. Milestone 1 assumes one
  * device edits at a time; if a secret has several heads, the newest is shown
- * and the others are kept (RFC 005).
+ * and the others are kept (RFC 005). Deleting a secret writes a deletion
+ * revision and removes the rest of its history (ITM-04).
  */
 import type { UnlockedAccount } from "./account.ts";
 import type { CryptoSuite, IdentityKeys, SealedRevision } from "./crypto.ts";
 import { randomId } from "./encoding.ts";
 import { IntegrityError } from "./errors/integrity-error.ts";
 import { UnsupportedSuiteError } from "./errors/unsupported-suite-error.ts";
-import { type Login, decodeLogin, encodeLogin } from "./login.ts";
+import { currentHeads, deletedHistory } from "./heads.ts";
+import { type Login, decodeContent, encodeDeletion, encodeLogin } from "./login.ts";
 
 /** A vault key encrypted to one member (RFC 006). */
 export interface StoredEnvelope {
@@ -48,6 +50,8 @@ export interface VaultRepository {
    * if the repository already holds it.
    */
   readonly putRevision: (vault: string, revision: StoredRevision) => Promise<void>;
+  /** Removes a revision that a deletion made history (ITM-04). Idempotent. */
+  readonly deleteRevision: (vault: string, id: string) => Promise<void>;
   /**
    * A marker that changes whenever the vault's records change, if the
    * repository offers one. Lets sync skip unchanged vaults.
@@ -78,6 +82,17 @@ export interface LoginEntry {
   readonly revision: string;
   readonly updatedAt: string;
   readonly login: Login;
+}
+
+/**
+ * One verified revision: a login, or a deletion when `login` is undefined
+ * (ITM-04).
+ */
+export interface RevisionEntry {
+  readonly secret: string;
+  readonly revision: string;
+  readonly updatedAt: string;
+  readonly login: Login | undefined;
 }
 
 /** The entry a save replaces: its secret and the head it was edited from. */
@@ -156,7 +171,7 @@ export const readRevision = async (
   deps: VaultDeps,
   vault: OpenVault,
   stored: StoredRevision,
-): Promise<LoginEntry> => {
+): Promise<RevisionEntry> => {
   if (stored.author !== vault.did) {
     throw new IntegrityError("revision author");
   }
@@ -167,28 +182,24 @@ export const readRevision = async (
     { vault: vault.uri, secret: stored.secret, parents: stored.parents, author: stored.author },
     stored.sealed,
   );
-  const { login, updatedAt } = decodeLogin(plaintext);
-  return { secret: stored.secret, revision: stored.sealed.id, updatedAt, login };
+  const content = decodeContent(plaintext);
+  return {
+    secret: stored.secret,
+    revision: stored.sealed.id,
+    updatedAt: content.updatedAt,
+    login: "login" in content ? content.login : undefined,
+  };
 };
 
-const isNewer = (a: LoginEntry, b: LoginEntry): boolean =>
-  a.updatedAt === b.updatedAt ? a.revision > b.revision : a.updatedAt > b.updatedAt;
-
-/** Each secret's newest head (RFC 005, milestone 1). */
-const currentEntries = (
+/** Verifies and decrypts every revision. Rejects with `IntegrityError`. */
+export const readRevisions = (
+  deps: VaultDeps,
+  vault: OpenVault,
   revisions: readonly StoredRevision[],
-  entries: readonly LoginEntry[],
-): LoginEntry[] => {
-  const replaced = new Set(revisions.flatMap((revision) => revision.parents));
-  const current = new Map<string, LoginEntry>();
-  for (const entry of entries) {
-    const shown = current.get(entry.secret);
-    if (!replaced.has(entry.revision) && (shown === undefined || isNewer(entry, shown))) {
-      current.set(entry.secret, entry);
-    }
-  }
-  return [...current.values()];
-};
+): Promise<RevisionEntry[]> =>
+  Promise.all(revisions.map((revision) => readRevision(deps, vault, revision)));
+
+const isLoginEntry = (entry: RevisionEntry): entry is LoginEntry => entry.login !== undefined;
 
 /**
  * Lists the vault's logins, sorted by title. Rejects with `IntegrityError` if
@@ -196,13 +207,27 @@ const currentEntries = (
  */
 export const listLogins = async (deps: VaultDeps, vault: OpenVault): Promise<LoginEntry[]> => {
   const revisions = await deps.vaults.listRevisions(vault.uri);
-  const entries = await Promise.all(
-    revisions.map((revision) => readRevision(deps, vault, revision)),
-  );
-  return currentEntries(revisions, entries).toSorted((a, b) =>
-    a.login.title.localeCompare(b.login.title),
-  );
+  const entries = await readRevisions(deps, vault, revisions);
+  return currentHeads(revisions, entries)
+    .filter((entry) => isLoginEntry(entry))
+    .toSorted((a, b) => a.login.title.localeCompare(b.login.title));
 };
+
+/** Seals, signs and stores one revision of `secret`. */
+const writeRevision = async (
+  deps: VaultDeps,
+  vault: OpenVault,
+  secret: string,
+  parents: readonly string[],
+  content: Uint8Array,
+): Promise<string> => {
+  const header = { vault: vault.uri, secret, parents, author: vault.did };
+  const sealed = await vault.suite.sealRevision(vault.key, vault.keys.signing, header, content);
+  await deps.vaults.putRevision(vault.uri, { secret, parents, author: vault.did, sealed });
+  return sealed.id;
+};
+
+const timestamp = (deps: VaultDeps): string => (deps.now?.() ?? new Date()).toISOString();
 
 /**
  * Saves a login as a new revision. Pass `parent` to edit an existing login;
@@ -215,15 +240,47 @@ export const saveLogin = async (
   parent?: LoginParent,
 ): Promise<LoginEntry> => {
   const secret = parent?.secret ?? randomId(deps.randomBytes);
-  const parents = parent === undefined ? [] : [parent.revision];
-  const updatedAt = (deps.now?.() ?? new Date()).toISOString();
-  const header = { vault: vault.uri, secret, parents, author: vault.did };
-  const sealed = await vault.suite.sealRevision(
-    vault.key,
-    vault.keys.signing,
-    header,
+  const updatedAt = timestamp(deps);
+  const revision = await writeRevision(
+    deps,
+    vault,
+    secret,
+    parent === undefined ? [] : [parent.revision],
     encodeLogin({ login, updatedAt }),
   );
-  await deps.vaults.putRevision(vault.uri, { secret, parents, author: vault.did, sealed });
-  return { secret, revision: sealed.id, updatedAt, login };
+  return { secret, revision, updatedAt, login };
+};
+
+/**
+ * Removes the vault's revisions that deletions made history (ITM-04).
+ * Resolves to how many it removed.
+ */
+export const removeDeletedHistory = async (deps: VaultDeps, vault: OpenVault): Promise<number> => {
+  const revisions = await deps.vaults.listRevisions(vault.uri);
+  const history = deletedHistory(revisions, await readRevisions(deps, vault, revisions));
+  // Sequential: a cache-backed repository rewrites its whole vault per call.
+  for (const id of history) {
+    // oxlint-disable-next-line no-await-in-loop
+    await deps.vaults.deleteRevision(vault.uri, id);
+  }
+  return history.size;
+};
+
+/**
+ * Deletes a login and its history (ITM-04): writes a signed deletion that
+ * replaces the head it was read from, then removes the older revisions.
+ */
+export const deleteLogin = async (
+  deps: VaultDeps,
+  vault: OpenVault,
+  parent: LoginParent,
+): Promise<void> => {
+  await writeRevision(
+    deps,
+    vault,
+    parent.secret,
+    [parent.revision],
+    encodeDeletion(timestamp(deps)),
+  );
+  await removeDeletedHistory(deps, vault);
 };

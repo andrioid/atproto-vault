@@ -69,6 +69,12 @@ export const memoryVaultRepository = (
     },
     marker: () => Promise.resolve(String(writes)),
     listRevisions: (uri) => Promise.resolve([...vault(uri).revisions.values()]),
+    deleteRevision: (uri, id) => {
+      if (vault(uri).revisions.delete(id)) {
+        changed();
+      }
+      return Promise.resolve();
+    },
     putRevision: async (uri, revision) => {
       await createOnly(vault(uri).revisions, revision.sealed.id, revision, "Revision");
       changed();

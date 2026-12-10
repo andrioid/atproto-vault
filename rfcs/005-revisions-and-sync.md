@@ -38,8 +38,25 @@ Revision-based storage, heads computed by clients, branching on concurrent edits
   save, and every 5 minutes. The interval is fixed (UX-01).
 - If the PDS stops listing a revision the client has cached, the client keeps
   using it, uploads it again, and warns that the server is missing data
-  (SYN-04). Nothing disappears silently. Deleting a secret (ITM-04) will need
-  explicit, signed tombstones, not absence.
+  (SYN-04). Nothing disappears silently.
+
+- **Deleting (ITM-04).** A deletion is a normal revision: signed, replacing
+  the head it was made from, with encrypted content that says only "deleted"
+  and when. No separate record type. Heads work as before, so in milestone 1
+  the newest head wins between an edit and a deletion: an offline edit newer
+  than the deletion brings the secret back, and an older one is removed with
+  the history.
+- When a deletion is a secret's current head, every other revision of that
+  secret is history to remove, from the PDS and from every device's cache.
+  The deletion itself stays, so other devices learn of it and a removed
+  revision is told apart from a withheld one: a revision the PDS stops
+  listing counts as missing (SYN-04) unless a verified deletion explains it.
+  The PDS sees that something was deleted, because records disappear, but
+  not what.
+- A device removes history from the PDS only during sync and only after the
+  deletion is uploaded, so the PDS never lacks the history without the
+  deletion that explains it. An offline delete hides the secret and drops its
+  history from the device's cache at once.
 
 - History retention follows one fixed, bounded rule defined by this RFC. It is not configurable (UX-01).
 - Deleting a secret also deletes its retained history (ITM-04). There is no separate purge action.
@@ -50,9 +67,13 @@ Revision-based storage, heads computed by clients, branching on concurrent edits
   no compare-and-swap: `putRecord` overwrites silently and ignores
   `swapRecord`. Immutable revisions avoid the need for it.
 - How a client finds new revisions efficiently without fetching every record.
-- How deleting a secret and its history (ITM-04) and pruning old revisions
-  work when revisions are immutable, and how a client tells a pruned or
-  deleted revision apart from one a server is withholding (SYN-04).
+- How pruning old revisions works when revisions are immutable, and how a
+  client tells a pruned revision apart from one a server is withholding
+  (SYN-04). Deletion is settled above.
+- A server can drop a deletion together with the history it removed. A
+  device that cached the deletion uploads it again; a device that never saw
+  the secret learns nothing. Whether that matters depends on rollback
+  detection.
 - What exactly the fixed retention rule is: a revision count, a time window, or both.
 - How pruning interacts with parent references, signatures and rollback detection.
 - What trusted state a client persists to detect rollback.

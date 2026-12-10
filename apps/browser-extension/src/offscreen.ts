@@ -9,6 +9,7 @@ import {
   type UnlockedAccount,
   cachedKeyStoreRepository,
   createAccount,
+  deleteLogin,
   formatSecretKey,
   parseSecretKey,
   saveLogin,
@@ -198,6 +199,15 @@ const handlers = {
     void session.sync();
     return saved;
   },
+
+  deleteLogin: async (request: Extract<KeyHolderRequest, { type: "deleteLogin" }>) => {
+    if (!isLoginParent(request.parent)) {
+      throw new Error("Malformed login");
+    }
+    const session = vaultSession();
+    await deleteLogin(session.deps(), await session.vault(), request.parent);
+    void session.sync();
+  },
 };
 
 const handle = (request: KeyHolderRequest): Promise<unknown> => {
@@ -225,6 +235,9 @@ const handle = (request: KeyHolderRequest): Promise<unknown> => {
     }
     case "saveLogin": {
       return handlers.saveLogin(request);
+    }
+    case "deleteLogin": {
+      return handlers.deleteLogin(request);
     }
     case "suggestions": {
       return handlers.suggestions(request);

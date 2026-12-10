@@ -1,5 +1,5 @@
 // The personal vault and its logins through the core's public interface
-// (VLT-01, ITM-01, SEC-03; RFC 005 milestone 1 heads).
+// (VLT-01, ITM-01, ITM-04, SEC-03; RFC 005 milestone 1 heads).
 import { describe, expect, test } from "vitest";
 import { experimental0 } from "@atproto-vault/crypto";
 import {
@@ -11,6 +11,7 @@ import {
   type UnlockedAccount,
   type VaultDeps,
   createAccount,
+  deleteLogin,
   listLogins,
   memoryVaultRepository,
   openPersonalVault,
@@ -120,6 +121,47 @@ describe("personal vault", () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]?.login.password).toBe("newer");
     expect(deps.vaults.vaults.values().next().value?.revisions.size).toBe(3);
+  });
+});
+
+/** `deps` with the clock set to `time`. */
+const at = (deps: VaultDeps, time: string): VaultDeps => ({ ...deps, now: () => new Date(time) });
+
+describe("ITM-04: deleting", () => {
+  test("removes the login and its history; only the signed deletion stays", async () => {
+    const { deps, account } = await setup();
+    const vault = await openPersonalVault(deps, did, account);
+    const first = await saveLogin(deps, vault, login);
+    const edited = await saveLogin(deps, vault, { ...login, password: "two" }, first);
+    await saveLogin(deps, vault, { ...login, title: "Kept" });
+
+    await deleteLogin(deps, vault, edited);
+    expect((await listLogins(deps, vault)).map((entry) => entry.login.title)).toEqual(["Kept"]);
+    const left = await deps.vaults.listRevisions(vault.uri);
+    expect(left.filter((revision) => revision.secret === edited.secret)).toHaveLength(1);
+    expect(left).toHaveLength(2);
+  });
+
+  test("an older concurrent edit is removed with the history", async () => {
+    const { deps, account } = await setup();
+    const vault = await openPersonalVault(deps, did, account);
+    const saved = await saveLogin(at(deps, "2026-01-01T00:00:00Z"), vault, login);
+    await saveLogin(at(deps, "2026-01-02T00:00:00Z"), vault, { ...login, password: "x" }, saved);
+    await deleteLogin(at(deps, "2026-01-03T00:00:00Z"), vault, saved);
+
+    expect(await listLogins(deps, vault)).toEqual([]);
+    expect(await deps.vaults.listRevisions(vault.uri)).toHaveLength(1);
+  });
+
+  test("RFC 005 milestone 1: a newer concurrent edit brings the login back", async () => {
+    const { deps, account } = await setup();
+    const vault = await openPersonalVault(deps, did, account);
+    const saved = await saveLogin(at(deps, "2026-01-01T00:00:00Z"), vault, login);
+    await deleteLogin(at(deps, "2026-01-02T00:00:00Z"), vault, saved);
+    await saveLogin(at(deps, "2026-01-03T00:00:00Z"), vault, { ...login, password: "x" }, saved);
+
+    const entries = await listLogins(deps, vault);
+    expect(entries.map((entry) => entry.login.password)).toEqual(["x"]);
   });
 });
 
